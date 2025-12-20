@@ -2,6 +2,7 @@ package com.monoc.musicplayer.ui
 
 import android.Manifest
 import android.os.Build
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -22,7 +23,9 @@ import com.google.accompanist.permissions.ExperimentalPermissionsApi
 import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
 import com.monoc.musicplayer.R
+import com.monoc.musicplayer.data.model.ThemeMode
 import com.monoc.musicplayer.ui.screens.*
+import com.monoc.musicplayer.ui.theme.MonocTheme
 import com.monoc.musicplayer.ui.viewmodel.MusicViewModel
 import com.monoc.musicplayer.ui.viewmodel.MusicViewModelFactory
 
@@ -38,6 +41,7 @@ sealed class Screen(val route: String) {
     object NowPlaying : Screen("nowplaying")
     object Queue : Screen("queue")
     object Settings : Screen("settings")
+    object Alarm : Screen("alarm")
 }
 
 @OptIn(ExperimentalPermissionsApi::class)
@@ -48,6 +52,24 @@ fun MonocApp() {
         factory = MusicViewModelFactory(context)
     )
     
+    val themeMode by viewModel.themeMode.collectAsState()
+    val isSystemDark = isSystemInDarkTheme()
+    val isDarkTheme = when (themeMode) {
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+        ThemeMode.SYSTEM -> isSystemDark
+    }
+    
+    MonocTheme(darkTheme = isDarkTheme) {
+        Surface(modifier = Modifier.fillMaxSize()) {
+            MonocAppContent(viewModel = viewModel)
+        }
+    }
+}
+
+@OptIn(ExperimentalPermissionsApi::class)
+@Composable
+private fun MonocAppContent(viewModel: MusicViewModel) {
     val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         Manifest.permission.READ_MEDIA_AUDIO
     } else {
@@ -196,7 +218,8 @@ fun MainContent(viewModel: MusicViewModel) {
             composable(Screen.Home.route) {
                 HomeScreen(
                     viewModel = viewModel,
-                    onNavigateToNowPlaying = { navController.navigate(Screen.NowPlaying.route) }
+                    onNavigateToNowPlaying = { navController.navigate(Screen.NowPlaying.route) },
+                    onNavigateToSettings = { navController.navigate(Screen.Settings.route) }
                 )
             }
             composable(Screen.Search.route) {
@@ -235,6 +258,20 @@ fun MainContent(viewModel: MusicViewModel) {
                 QueueScreen(
                     viewModel = viewModel,
                     onBack = { navController.popBackStack() }
+                )
+            }
+            composable(Screen.Settings.route) {
+                SettingsScreen(
+                    viewModel = viewModel,
+                    onBack = { navController.popBackStack() },
+                    onNavigateToAlarm = { navController.navigate(Screen.Alarm.route) }
+                )
+            }
+            composable(Screen.Alarm.route) {
+                AlarmScreen(
+                    viewModel = viewModel,
+                    onBack = { navController.popBackStack() },
+                    onSelectSong = { /* Song selection is handled inside AlarmScreen */ }
                 )
             }
         }

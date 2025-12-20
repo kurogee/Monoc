@@ -167,6 +167,34 @@ class MusicPlayerController(private val context: Context) {
         setQueue(songsToPlay, index)
     }
     
+    fun playNext(song: Song) {
+        controller?.let { ctrl ->
+            val currentIdx = ctrl.currentMediaItemIndex
+            val insertIndex = currentIdx + 1
+            
+            val mediaItem = MediaItem.Builder()
+                .setUri(song.uri)
+                .setMediaId(song.id.toString())
+                .setMediaMetadata(
+                    MediaMetadata.Builder()
+                        .setTitle(song.title)
+                        .setArtist(song.artist)
+                        .setAlbumTitle(song.album)
+                        .setArtworkUri(song.albumArtUri)
+                        .build()
+                )
+                .build()
+            
+            ctrl.addMediaItem(insertIndex, mediaItem)
+            
+            // Update internal song list
+            val newList = songList.toMutableList()
+            newList.add(insertIndex, song)
+            songList = newList
+            _currentQueue.value = newList
+        }
+    }
+    
     fun play() {
         controller?.play()
     }
@@ -201,7 +229,18 @@ class MusicPlayerController(private val context: Context) {
     }
     
     fun skipToNext() {
-        controller?.seekToNext()
+        controller?.let { ctrl ->
+            if (ctrl.hasNextMediaItem()) {
+                ctrl.seekToNext()
+            } else if (ctrl.repeatMode == Player.REPEAT_MODE_ALL || ctrl.repeatMode == Player.REPEAT_MODE_ONE) {
+                // リピートが有効なら最初に戻る
+                ctrl.seekTo(0, 0)
+            } else if (songList.isNotEmpty()) {
+                // リピートオフでも最初に戻る（リストをループ）
+                ctrl.seekTo(0, 0)
+            }
+            updateCurrentSong()
+        }
     }
     
     fun skipToPrevious() {

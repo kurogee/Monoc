@@ -8,6 +8,8 @@ import com.monoc.musicplayer.data.local.MusicDatabase
 import com.monoc.musicplayer.data.model.*
 import com.monoc.musicplayer.data.repository.MusicRepository
 import com.monoc.musicplayer.player.MusicPlayerController
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
@@ -23,6 +25,19 @@ class MusicViewModel(
     
     private val _isLoading = MutableStateFlow(true)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+    
+    // Sort order
+    private val _sortOrder = MutableStateFlow(SortOrder.TITLE_ASC)
+    val sortOrder: StateFlow<SortOrder> = _sortOrder.asStateFlow()
+    
+    // Theme mode
+    private val _themeMode = MutableStateFlow(ThemeMode.SYSTEM)
+    val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
+    
+    // Sleep timer
+    private val _sleepTimerRemaining = MutableStateFlow<Long?>(null)
+    val sleepTimerRemaining: StateFlow<Long?> = _sleepTimerRemaining.asStateFlow()
+    private var sleepTimerJob: Job? = null
     
     // Search
     private val _searchQuery = MutableStateFlow("")
@@ -45,6 +60,9 @@ class MusicViewModel(
     val favoriteSongIds: StateFlow<List<Long>> = database.favoriteDao()
         .getFavoriteSongIds()
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+    
+    // Alarms
+    val alarms: Flow<List<MusicAlarm>> = database.musicAlarmDao().getAllAlarms()
     
     private val _favoriteSongs = MutableStateFlow<List<Song>>(emptyList())
     val favoriteSongs: StateFlow<List<Song>> = _favoriteSongs.asStateFlow()
@@ -87,11 +105,60 @@ class MusicViewModel(
         viewModelScope.launch {
             _isLoading.value = true
             musicRepository.getAllSongs().collect { songList ->
-                _songs.value = songList
+                _songs.value = sortSongs(songList)
                 _isLoading.value = false
             }
         }
     }
+    
+    private fun sortSongs(songs: List<Song>): List<Song> {
+        return when (_sortOrder.value) {
+            SortOrder.TITLE_ASC -> songs.sortedBy { it.title.lowercase() }
+            SortOrder.TITLE_DESC -> songs.sortedByDescending { it.title.lowercase() }
+            SortOrder.ARTIST_ASC -> songs.sortedBy { it.artist.lowercase() }
+            SortOrder.ARTIST_DESC -> songs.sortedByDescending { it.artist.lowercase() }
+            SortOrder.DATE_ASC -> songs.sortedBy { it.dateAdded }
+            SortOrder.DATE_DESC -> songs.sortedByDescending { it.dateAdded }
+            SortOrder.DURATION_ASC -> songs.sortedBy { it.duration }
+            SortOrder.DURATION_DESC -> songs.sortedByDescending { it.duration }
+        }
+    }
+    
+    fun setSortOrder(order: SortOrder) {
+        _sortOrder.value = order
+        _songs.value = sortSongs(_songs.value)
+    }
+    
+    // Theme
+    fun setThemeMode(mode: ThemeMode) {
+        _themeMode.value = mode
+    }
+    
+    // Sleep Timer
+    fun setSleepTimer(minutes: Int) {
+        cancelSleepTimer()
+        val endTime = System.currentTimeMillis() + minutes * 60 * 1000L
+        sleepTimerJob = viewModelScope.launch {
+            while (true) {
+                val remaining = endTime - System.currentTimeMillis()
+                if (remaining <= 0) {
+                    _sleepTimerRemaining.value = null
+                    playerController.pause()
+                    break
+                }
+                _sleepTimerRemaining.value = remaining
+                delay(1000)
+            }
+        }
+    }
+    
+    fun cancelSleepTimer() {
+        sleepTimerJob?.cancel()
+        sleepTimerJob = null
+        _sleepTimerRemaining.value = null
+    }
+    
+    fun isSleepTimerActive(): Boolean = _sleepTimerRemaining.value != null
     
     fun search(query: String) {
         _searchQuery.value = query
@@ -146,6 +213,10 @@ class MusicViewModel(
     
     fun skipToPrevious() {
         playerController.skipToPrevious()
+    }
+    
+    fun playNext(song: Song) {
+        playerController.playNext(song)
     }
     
     fun toggleShuffle() {
@@ -217,6 +288,31 @@ class MusicViewModel(
     
     fun getPlaylist(playlistId: Long): Flow<Playlist?> = flow {
         emit(database.playlistDao().getPlaylistById(playlistId))
+    }
+    
+    // Alarms
+    fun addAlarm(alarm: MusicAlarm) {
+        viewModelScope.launch {
+            database.musicAlarmDao().insertAlarm(alarm)
+        }
+    }
+    
+    fun updateAlarm(alarm: MusicAlarm) {
+        viewModelScope.launch {
+            database.musicAlarmDao().updateAlarm(alarm)
+        }
+    }
+    
+    fun deleteAlarm(alarm: MusicAlarm) {
+        viewModelScope.launch {
+            database.musicAlarmDao().deleteAlarm(alarm)
+        }
+    }
+    
+    fun setAlarmEnabled(alarmId: Long, enabled: Boolean) {
+        viewModelScope.launch {
+            database.musicAlarmDao().setAlarmEnabled(alarmId, enabled)
+        }
     }
     
     override fun onCleared() {

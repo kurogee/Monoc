@@ -25,12 +25,16 @@ import com.monoc.musicplayer.ui.viewmodel.MusicViewModel
 @Composable
 fun HomeScreen(
     viewModel: MusicViewModel,
-    onNavigateToNowPlaying: () -> Unit
+    onNavigateToNowPlaying: () -> Unit,
+    onNavigateToSettings: () -> Unit = {}
 ) {
     val songs by viewModel.songs.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val recentlyPlayed by viewModel.recentlyPlayed.collectAsState()
     val playbackState by viewModel.playbackState.collectAsState()
+    val sleepTimerRemaining by viewModel.sleepTimerRemaining.collectAsState()
+    
+    var selectedSong by remember { mutableStateOf<Song?>(null) }
     
     Column(
         modifier = Modifier
@@ -44,6 +48,25 @@ fun HomeScreen(
                     text = "Monoc",
                     style = MaterialTheme.typography.headlineMedium
                 )
+            },
+            actions = {
+                // Sleep timer indicator
+                if (sleepTimerRemaining != null) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_sleep_timer),
+                        contentDescription = "Sleep timer active",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .padding(horizontal = 8.dp)
+                            .size(20.dp)
+                    )
+                }
+                IconButton(onClick = onNavigateToSettings) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_settings),
+                        contentDescription = "Settings"
+                    )
+                }
             },
             colors = TopAppBarDefaults.topAppBarColors(
                 containerColor = MaterialTheme.colorScheme.background,
@@ -97,11 +120,20 @@ fun HomeScreen(
                         song = song,
                         isPlaying = playbackState.currentSong?.id == song.id,
                         onClick = { viewModel.playSong(song, songs) },
-                        onMoreClick = { /* TODO: Show options */ }
+                        onMoreClick = { selectedSong = song }
                     )
                 }
             }
         }
+    }
+    
+    // Song options bottom sheet
+    selectedSong?.let { song ->
+        SongOptionsBottomSheet(
+            song = song,
+            viewModel = viewModel,
+            onDismiss = { selectedSong = null }
+        )
     }
 }
 
