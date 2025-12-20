@@ -176,45 +176,6 @@ class MusicPlayerController(private val context: Context) {
         setQueue(songsToPlay, index)
     }
     
-    fun playNext(song: Song) {
-        controller?.let { ctrl ->
-            val currentIdx = ctrl.currentMediaItemIndex
-            val insertIndex = currentIdx + 1
-            
-            val mediaItem = MediaItem.Builder()
-                .setUri(song.uri)
-                .setMediaId(song.id.toString())
-                .setMediaMetadata(
-                    MediaMetadata.Builder()
-                        .setTitle(song.title)
-                        .setArtist(song.artist)
-                        .setAlbumTitle(song.album)
-                        .setArtworkUri(song.albumArtUri)
-                        .build()
-                )
-                .build()
-            
-            ctrl.addMediaItem(insertIndex, mediaItem)
-            
-            // Update internal song list - 既存の同じ曲があれば削除してから挿入
-            val newList = songList.toMutableList()
-            // 同じ曲が既にキューにある場合は削除（重複防止）
-            val existingIndex = newList.indexOfFirst { it.id == song.id }
-            if (existingIndex >= 0 && existingIndex != insertIndex) {
-                // Media3からも削除
-                ctrl.removeMediaItem(if (existingIndex > insertIndex) existingIndex + 1 else existingIndex)
-                newList.removeAt(existingIndex)
-                // 削除後のインデックスを調整
-                val adjustedInsertIndex = if (existingIndex < insertIndex) insertIndex - 1 else insertIndex
-                newList.add(adjustedInsertIndex.coerceAtMost(newList.size), song)
-            } else if (existingIndex < 0) {
-                newList.add(insertIndex.coerceAtMost(newList.size), song)
-            }
-            songList = newList
-            _currentQueue.value = newList
-        }
-    }
-    
     fun play() {
         controller?.play()
     }

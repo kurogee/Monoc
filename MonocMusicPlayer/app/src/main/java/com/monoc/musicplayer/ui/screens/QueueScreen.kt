@@ -27,7 +27,11 @@ fun QueueScreen(
     onBack: () -> Unit
 ) {
     val queue by viewModel.currentQueue.collectAsState()
-    val currentIndex by viewModel.currentIndex.collectAsState()
+    val playbackState by viewModel.playbackState.collectAsState()
+    val currentSong = playbackState.currentSong
+    
+    // 現在の曲のインデックスをキューから探す
+    val currentIndex = queue.indexOfFirst { it.id == currentSong?.id }
     
     Column(
         modifier = Modifier
@@ -103,11 +107,11 @@ fun QueueScreen(
                 }
                 
                 // Up Next
-                if (currentIndex < queue.size - 1) {
+                if (currentIndex >= 0 && currentIndex < queue.size - 1) {
                     item {
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(
-                            text = "次に再生 (${queue.size - currentIndex - 1}曲)",
+                            text = "次の曲 (${queue.size - currentIndex - 1}曲)",
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onBackground,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)

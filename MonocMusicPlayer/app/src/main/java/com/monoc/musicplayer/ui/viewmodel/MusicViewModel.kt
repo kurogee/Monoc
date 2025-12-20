@@ -217,10 +217,6 @@ class MusicViewModel(
         playerController.skipToPrevious()
     }
     
-    fun playNext(song: Song) {
-        playerController.playNext(song)
-    }
-    
     fun toggleShuffle() {
         playerController.toggleShuffle()
     }

@@ -75,16 +75,6 @@ fun SongOptionsBottomSheet(
                 
                 Divider(modifier = Modifier.padding(vertical = 8.dp))
                 
-                // Play Next option
-                OptionItem(
-                    icon = R.drawable.ic_play_next,
-                    title = "次に再生",
-                    onClick = {
-                        viewModel.playNext(song)
-                        onDismiss()
-                    }
-                )
-                
                 // Add to favorites
                 OptionItem(
                     icon = if (isFavorite) R.drawable.ic_heart_filled else R.drawable.ic_heart,
