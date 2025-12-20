@@ -122,11 +122,20 @@ class MusicPlayerController(private val context: Context) {
     
     private fun updateCurrentSong() {
         controller?.let { ctrl ->
-            val index = ctrl.currentMediaItemIndex
-            if (index >= 0 && index < songList.size) {
-                _playbackState.value = _playbackState.value.copy(currentSong = songList[index])
-                _currentIndex.value = index
+            val currentMediaItem = ctrl.currentMediaItem
+            val mediaId = currentMediaItem?.mediaId
+            
+            // MediaIdから曲を探す（より確実な方法）
+            val song = if (mediaId != null) {
+                songList.find { it.id.toString() == mediaId }
+            } else {
+                null
             }
+            
+            if (song != null) {
+                _playbackState.value = _playbackState.value.copy(currentSong = song)
+            }
+            _currentIndex.value = ctrl.currentMediaItemIndex
         }
     }
     
@@ -187,9 +196,20 @@ class MusicPlayerController(private val context: Context) {
             
             ctrl.addMediaItem(insertIndex, mediaItem)
             
-            // Update internal song list
+            // Update internal song list - 既存の同じ曲があれば削除してから挿入
             val newList = songList.toMutableList()
-            newList.add(insertIndex, song)
+            // 同じ曲が既にキューにある場合は削除（重複防止）
+            val existingIndex = newList.indexOfFirst { it.id == song.id }
+            if (existingIndex >= 0 && existingIndex != insertIndex) {
+                // Media3からも削除
+                ctrl.removeMediaItem(if (existingIndex > insertIndex) existingIndex + 1 else existingIndex)
+                newList.removeAt(existingIndex)
+                // 削除後のインデックスを調整
+                val adjustedInsertIndex = if (existingIndex < insertIndex) insertIndex - 1 else insertIndex
+                newList.add(adjustedInsertIndex.coerceAtMost(newList.size), song)
+            } else if (existingIndex < 0) {
+                newList.add(insertIndex.coerceAtMost(newList.size), song)
+            }
             songList = newList
             _currentQueue.value = newList
         }

@@ -28,7 +28,6 @@ fun QueueScreen(
 ) {
     val queue by viewModel.currentQueue.collectAsState()
     val currentIndex by viewModel.currentIndex.collectAsState()
-    val playbackState by viewModel.playbackState.collectAsState()
     
     Column(
         modifier = Modifier

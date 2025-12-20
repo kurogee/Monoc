@@ -25,7 +25,6 @@ import com.monoc.musicplayer.ui.viewmodel.MusicViewModel
 @Composable
 fun HomeScreen(
     viewModel: MusicViewModel,
-    onNavigateToNowPlaying: () -> Unit,
     onNavigateToSettings: () -> Unit = {}
 ) {
     val songs by viewModel.songs.collectAsState()

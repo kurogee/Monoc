@@ -218,7 +218,6 @@ fun MainContent(viewModel: MusicViewModel) {
             composable(Screen.Home.route) {
                 HomeScreen(
                     viewModel = viewModel,
-                    onNavigateToNowPlaying = { navController.navigate(Screen.NowPlaying.route) },
                     onNavigateToSettings = { navController.navigate(Screen.Settings.route) }
                 )
             }
@@ -270,8 +269,7 @@ fun MainContent(viewModel: MusicViewModel) {
             composable(Screen.Alarm.route) {
                 AlarmScreen(
                     viewModel = viewModel,
-                    onBack = { navController.popBackStack() },
-                    onSelectSong = { /* Song selection is handled inside AlarmScreen */ }
+                    onBack = { navController.popBackStack() }
                 )
             }
         }

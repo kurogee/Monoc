@@ -45,6 +45,7 @@ class MusicAlarmService : Service() {
         
         // Acquire wake lock to keep device awake
         val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
+        @Suppress("DEPRECATION")
         wakeLock = powerManager.newWakeLock(
             PowerManager.PARTIAL_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP,
             "MonocMusicPlayer:AlarmWakeLock"

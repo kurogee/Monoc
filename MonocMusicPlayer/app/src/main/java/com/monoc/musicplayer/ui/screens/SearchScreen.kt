@@ -18,6 +18,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.monoc.musicplayer.R
+import com.monoc.musicplayer.data.model.Song
 import com.monoc.musicplayer.ui.viewmodel.MusicViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -30,6 +31,7 @@ fun SearchScreen(viewModel: MusicViewModel) {
     
     var query by remember { mutableStateOf(searchQuery) }
     val focusRequester = remember { FocusRequester() }
+    var selectedSong by remember { mutableStateOf<Song?>(null) }
     
     LaunchedEffect(Unit) {
         focusRequester.requestFocus()
@@ -131,7 +133,7 @@ fun SearchScreen(viewModel: MusicViewModel) {
                         song = song,
                         isPlaying = playbackState.currentSong?.id == song.id,
                         onClick = { viewModel.playSong(song, songs) },
-                        onMoreClick = { }
+                        onMoreClick = { selectedSong = song }
                     )
                 }
             }
@@ -175,10 +177,19 @@ fun SearchScreen(viewModel: MusicViewModel) {
                         song = song,
                         isPlaying = playbackState.currentSong?.id == song.id,
                         onClick = { viewModel.playSong(song, searchResults) },
-                        onMoreClick = { }
+                        onMoreClick = { selectedSong = song }
                     )
                 }
             }
         }
+    }
+    
+    // Song options bottom sheet
+    selectedSong?.let { song ->
+        SongOptionsBottomSheet(
+            song = song,
+            viewModel = viewModel,
+            onDismiss = { selectedSong = null }
+        )
     }
 }

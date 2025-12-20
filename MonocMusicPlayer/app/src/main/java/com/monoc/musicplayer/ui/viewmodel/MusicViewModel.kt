@@ -8,11 +8,13 @@ import com.monoc.musicplayer.data.local.MusicDatabase
 import com.monoc.musicplayer.data.model.*
 import com.monoc.musicplayer.data.repository.MusicRepository
 import com.monoc.musicplayer.player.MusicPlayerController
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class MusicViewModel(
     private val musicRepository: MusicRepository,
     private val database: MusicDatabase,

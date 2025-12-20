@@ -96,7 +96,7 @@ fun NowPlayingScreen(
             ) {
                 Spacer(modifier = Modifier.height(16.dp))
                 
-                // Album Art with tap to seek
+                // Album Art with double tap to seek
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -104,33 +104,35 @@ fun NowPlayingScreen(
                         .clip(RoundedCornerShape(16.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                         .pointerInput(Unit) {
-                            detectTapGestures { offset ->
-                                val width = size.width
-                                when {
-                                    offset.x < width * 0.3f -> {
-                                        // Left tap - rewind 10s
-                                        viewModel.seekBackward(10)
-                                        showSeekIndicator = "-10秒"
-                                        scope.launch {
-                                            delay(800)
-                                            showSeekIndicator = null
+                            detectTapGestures(
+                                onDoubleTap = { offset ->
+                                    val width = size.width
+                                    when {
+                                        offset.x < width * 0.4f -> {
+                                            // Left double tap - rewind 10s
+                                            viewModel.seekBackward(10)
+                                            showSeekIndicator = "-10秒"
+                                            scope.launch {
+                                                delay(800)
+                                                showSeekIndicator = null
+                                            }
+                                        }
+                                        offset.x > width * 0.6f -> {
+                                            // Right double tap - forward 10s
+                                            viewModel.seekForward(10)
+                                            showSeekIndicator = "+10秒"
+                                            scope.launch {
+                                                delay(800)
+                                                showSeekIndicator = null
+                                            }
                                         }
                                     }
-                                    offset.x > width * 0.7f -> {
-                                        // Right tap - forward 10s
-                                        viewModel.seekForward(10)
-                                        showSeekIndicator = "+10秒"
-                                        scope.launch {
-                                            delay(800)
-                                            showSeekIndicator = null
-                                        }
-                                    }
-                                    else -> {
-                                        // Center tap - play/pause
-                                        viewModel.playPause()
-                                    }
+                                },
+                                onTap = {
+                                    // Single tap - play/pause
+                                    viewModel.playPause()
                                 }
-                            }
+                            )
                         },
                     contentAlignment = Alignment.Center
                 ) {
@@ -253,7 +255,7 @@ fun NowPlayingScreen(
                 
                 // Bottom Hint
                 Text(
-                    text = "画像の左右をタップで10秒送り",
+                    text = "タップで再生/一時停止 • 左右ダブルタップで10秒送り",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 24.dp)

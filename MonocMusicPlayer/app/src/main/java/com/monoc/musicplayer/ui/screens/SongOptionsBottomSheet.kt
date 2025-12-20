@@ -22,8 +22,7 @@ import com.monoc.musicplayer.ui.viewmodel.MusicViewModel
 fun SongOptionsBottomSheet(
     song: Song,
     viewModel: MusicViewModel,
-    onDismiss: () -> Unit,
-    onNavigateToPlaylists: () -> Unit = {}
+    onDismiss: () -> Unit
 ) {
     val isFavorite by viewModel.isFavorite(song.id).collectAsState(initial = false)
     val playlists by viewModel.playlists.collectAsState()
@@ -31,7 +30,6 @@ fun SongOptionsBottomSheet(
     
     if (showAddToPlaylist) {
         AddToPlaylistDialog(
-            song = song,
             playlists = playlists,
             onDismiss = { showAddToPlaylist = false },
             onAddToPlaylist = { playlistId ->
@@ -141,7 +139,6 @@ private fun OptionItem(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddToPlaylistDialog(
-    song: Song,
     playlists: List<Playlist>,
     onDismiss: () -> Unit,
     onAddToPlaylist: (Long) -> Unit,

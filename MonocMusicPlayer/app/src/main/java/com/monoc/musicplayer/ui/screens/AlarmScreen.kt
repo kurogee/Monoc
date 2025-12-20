@@ -68,12 +68,12 @@ import java.util.Calendar
 fun AlarmScreen(
     viewModel: MusicViewModel,
     onBack: () -> Unit,
-    onSelectSong: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val alarms by viewModel.alarms.collectAsState(initial = emptyList())
     val songs by viewModel.songs.collectAsState()
+    val favoriteSongIds by viewModel.favoriteSongIds.collectAsState()
     var showAddAlarmDialog by remember { mutableStateOf(false) }
     var editingAlarm by remember { mutableStateOf<MusicAlarm?>(null) }
     
@@ -182,6 +182,7 @@ fun AlarmScreen(
             AlarmEditDialog(
                 alarm = editingAlarm,
                 songs = songs,
+                favoriteSongIds = favoriteSongIds,
                 onDismiss = {
                     showAddAlarmDialog = false
                     editingAlarm = null
@@ -373,6 +374,7 @@ private fun AlarmCard(
 private fun AlarmEditDialog(
     alarm: MusicAlarm?,
     songs: List<Song>,
+    favoriteSongIds: List<Long>,
     onDismiss: () -> Unit,
     onSave: (MusicAlarm) -> Unit
 ) {
@@ -399,14 +401,16 @@ private fun AlarmEditDialog(
             }
         )
     } else if (showSongPicker) {
-        SongPickerDialog(
+        SongPickerScreen(
             songs = songs,
+            favoriteSongIds = favoriteSongIds,
             selectedSongId = selectedSongId,
             onDismiss = { showSongPicker = false },
             onSelect = { song ->
                 selectedSongId = song.id
                 showSongPicker = false
-            }
+            },
+            title = "アラーム曲を選択"
         )
     } else {
         AlertDialog(
@@ -579,85 +583,6 @@ private fun TimePickerDialog(
                 Text("OK")
             }
         },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("キャンセル")
-            }
-        }
-    )
-}
-
-@Composable
-private fun SongPickerDialog(
-    songs: List<Song>,
-    selectedSongId: Long?,
-    onDismiss: () -> Unit,
-    onSelect: (Song) -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("アラーム曲を選択") },
-        text = {
-            LazyColumn(
-                modifier = Modifier.height(400.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                items(songs) { song ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(
-                                if (song.id == selectedSongId) {
-                                    MaterialTheme.colorScheme.primaryContainer
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                                }
-                            )
-                            .clickable { onSelect(song) }
-                            .padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_music_note),
-                            contentDescription = null,
-                            modifier = Modifier.size(24.dp),
-                            tint = if (song.id == selectedSongId) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            }
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = song.title,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = if (song.id == selectedSongId) FontWeight.Bold else FontWeight.Normal,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = song.artist,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        if (song.id == selectedSongId) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_check),
-                                contentDescription = "選択中",
-                                modifier = Modifier.size(20.dp),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {},
         dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text("キャンセル")
