@@ -37,7 +37,7 @@ fun MiniPlayer(
             // Progress indicator
             if (playbackState.duration > 0) {
                 LinearProgressIndicator(
-                    progress = { playbackState.currentPosition.toFloat() / playbackState.duration.toFloat() },
+                    progress = playbackState.currentPosition.toFloat() / playbackState.duration.toFloat(),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(2.dp),
