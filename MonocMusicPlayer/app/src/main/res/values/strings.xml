@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Monoc</string>
+    <string name="music_notification_channel">Music Playback</string>
+    <string name="music_notification_channel_desc">Controls for music playback</string>
+    
+    <!-- Player -->
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="next">Next</string>
+    <string name="previous">Previous</string>
+    <string name="shuffle">Shuffle</string>
+    <string name="repeat">Repeat</string>
+    <string name="volume">Volume</string>
+    <string name="seek_forward">Forward 10s</string>
+    <string name="seek_backward">Backward 10s</string>
+    
+    <!-- Navigation -->
+    <string name="home">Home</string>
+    <string name="library">Library</string>
+    <string name="playlists">Playlists</string>
+    <string name="favorites">Favorites</string>
+    <string name="search">Search</string>
+    <string name="settings">Settings</string>
+    
+    <!-- Playlist -->
+    <string name="create_playlist">Create Playlist</string>
+    <string name="playlist_name">Playlist Name</string>
+    <string name="add_to_playlist">Add to Playlist</string>
+    <string name="remove_from_playlist">Remove from Playlist</string>
+    <string name="delete_playlist">Delete Playlist</string>
+    
+    <!-- Messages -->
+    <string name="no_songs_found">No songs found</string>
+    <string name="permission_required">Storage permission is required to play music</string>
+    <string name="grant_permission">Grant Permission</string>
+    <string name="added_to_favorites">Added to favorites</string>
+    <string name="removed_from_favorites">Removed from favorites</string>
+    <string name="song_info">Song Information</string>
+    <string name="lyrics">Lyrics</string>
+    <string name="no_lyrics_available">No lyrics available</string>
+    
+    <!-- AI Features -->
+    <string name="ai_playlist">AI Recommended</string>
+    <string name="analyzing">Analyzing your music...</string>
+</resources>
