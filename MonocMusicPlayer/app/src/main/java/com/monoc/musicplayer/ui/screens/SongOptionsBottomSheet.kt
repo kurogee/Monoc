@@ -75,7 +75,7 @@ fun SongOptionsBottomSheet(
                     }
                 }
                 
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                Divider(modifier = Modifier.padding(vertical = 8.dp))
                 
                 // Play Next option
                 OptionItem(
@@ -185,7 +185,7 @@ fun AddToPlaylistDialog(
                         )
                     }
                     
-                    HorizontalDivider()
+                    Divider()
                     
                     LazyColumn(
                         modifier = Modifier.heightIn(max = 300.dp)

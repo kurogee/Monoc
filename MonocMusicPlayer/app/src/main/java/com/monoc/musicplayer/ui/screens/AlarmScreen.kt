@@ -19,9 +19,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Divider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -299,7 +299,8 @@ private fun AlarmCard(
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     val days = listOf("月", "火", "水", "木", "金", "土", "日")
-                    alarm.repeatDays.forEachIndexed { index, isActive ->
+                    days.forEachIndexed { index, dayLabel ->
+                        val isActive = alarm.isDayEnabled(index)
                         Box(
                             modifier = Modifier
                                 .size(24.dp)
@@ -311,7 +312,7 @@ private fun AlarmCard(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = days[index],
+                                text = dayLabel,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (isActive) MaterialTheme.colorScheme.onPrimary
                                 else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
@@ -381,7 +382,7 @@ private fun AlarmEditDialog(
     var label by remember { mutableStateOf(alarm?.label ?: "") }
     var volume by remember { mutableFloatStateOf(alarm?.volume ?: 0.7f) }
     var fadeInDuration by remember { mutableIntStateOf(alarm?.fadeInDuration ?: 30000) }
-    var repeatDays by remember { mutableStateOf(alarm?.repeatDays ?: List(7) { false }) }
+    var daysOfWeek by remember { mutableIntStateOf(alarm?.daysOfWeek ?: 0) }
     
     var showTimePicker by remember { mutableStateOf(false) }
     var showSongPicker by remember { mutableStateOf(false) }
@@ -453,7 +454,8 @@ private fun AlarmEditDialog(
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         val days = listOf("月", "火", "水", "木", "金", "土", "日")
-                        repeatDays.forEachIndexed { index, isActive ->
+                        days.forEachIndexed { index, dayLabel ->
+                            val isActive = (daysOfWeek and (1 shl index)) != 0
                             Box(
                                 modifier = Modifier
                                     .size(36.dp)
@@ -463,16 +465,16 @@ private fun AlarmEditDialog(
                                         else MaterialTheme.colorScheme.surfaceVariant
                                     )
                                     .clickable {
-                                        repeatDays = repeatDays
-                                            .toMutableList()
-                                            .apply {
-                                                set(index, !isActive)
-                                            }
+                                        daysOfWeek = if (isActive) {
+                                            daysOfWeek and (1 shl index).inv()
+                                        } else {
+                                            daysOfWeek or (1 shl index)
+                                        }
                                     },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = days[index],
+                                    text = dayLabel,
                                     style = MaterialTheme.typography.labelMedium,
                                     color = if (isActive) MaterialTheme.colorScheme.onPrimary
                                     else MaterialTheme.colorScheme.onSurfaceVariant
@@ -521,7 +523,7 @@ private fun AlarmEditDialog(
                                     isEnabled = alarm?.isEnabled ?: true,
                                     volume = volume,
                                     fadeInDuration = fadeInDuration,
-                                    repeatDays = repeatDays
+                                    daysOfWeek = daysOfWeek
                                 )
                             )
                         }

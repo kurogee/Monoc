@@ -376,7 +376,7 @@ fun SleepTimerDialog(
                         Text("タイマーをキャンセル")
                     }
                     
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
+                    Divider(modifier = Modifier.padding(vertical = 16.dp))
                     
                     Text(
                         text = "新しいタイマーを設定",

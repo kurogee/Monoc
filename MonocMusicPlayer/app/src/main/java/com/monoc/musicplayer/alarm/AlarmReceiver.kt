@@ -75,6 +75,10 @@ class AlarmReceiver : BroadcastReceiver() {
             }
         }
         
+        fun cancelAlarm(context: Context, alarm: MusicAlarm) {
+            cancelAlarm(context, alarm.id)
+        }
+        
         fun cancelAlarm(context: Context, alarmId: Long) {
             val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
             
