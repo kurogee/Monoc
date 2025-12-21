@@ -6,7 +6,6 @@
 # Build outputs
 build/
 *.apk
-*.aab
 
 # Gradle
 .gradle/
