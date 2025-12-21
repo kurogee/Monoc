@@ -181,8 +181,17 @@ class MusicPlayerController(private val context: Context) {
         }
         
         controller?.let { ctrl ->
+            // 現在のシャッフル・リピートモードを保存
+            val wasShuffleEnabled = ctrl.shuffleModeEnabled
+            val previousRepeatMode = ctrl.repeatMode
+            
             ctrl.setMediaItems(mediaItems, startIndex, 0)
             ctrl.prepare()
+            
+            // シャッフル・リピートモードを復元（Bluetooth接続維持のため）
+            ctrl.shuffleModeEnabled = wasShuffleEnabled
+            ctrl.repeatMode = previousRepeatMode
+            
             ctrl.play()
         }
         
@@ -195,7 +204,59 @@ class MusicPlayerController(private val context: Context) {
     fun playSong(song: Song, queue: List<Song>? = null) {
         val songsToPlay = queue ?: listOf(song)
         val index = if (queue != null) queue.indexOfFirst { it.id == song.id }.coerceAtLeast(0) else 0
+        
+        controller?.let { ctrl ->
+            // 同じキューで再生中の場合は、プレイリストを再設定せずにシークする
+            // これによりシャッフル再生中のBluetooth切断を防ぐ
+            if (isSameQueue(songsToPlay)) {
+                // シャッフルモードが有効な場合、実際のメディアアイテムインデックスを探す
+                val targetMediaItemIndex = if (ctrl.shuffleModeEnabled) {
+                    findMediaItemIndexForSong(ctrl, song)
+                } else {
+                    index
+                }
+                
+                if (targetMediaItemIndex >= 0) {
+                    ctrl.seekTo(targetMediaItemIndex, 0)
+                    if (!ctrl.isPlaying) {
+                        ctrl.play()
+                    }
+                    _playbackState.value = _playbackState.value.copy(currentSong = song)
+                    _currentIndex.value = targetMediaItemIndex
+                    return
+                }
+            }
+        }
+        
+        // 新しいキューの場合は通常通りセット
         setQueue(songsToPlay, index)
+    }
+    
+    /**
+     * 現在のキューと指定されたリストが同じかどうかを確認
+     */
+    private fun isSameQueue(songs: List<Song>): Boolean {
+        if (songList.size != songs.size) return false
+        if (songList.isEmpty()) return false
+        
+        // IDで比較（順序は関係なく、同じ曲のセットかどうか）
+        val currentIds = songList.map { it.id }.toSet()
+        val newIds = songs.map { it.id }.toSet()
+        return currentIds == newIds
+    }
+    
+    /**
+     * シャッフル再生中に特定の曲のメディアアイテムインデックスを探す
+     */
+    private fun findMediaItemIndexForSong(ctrl: MediaController, song: Song): Int {
+        val mediaItemCount = ctrl.mediaItemCount
+        for (i in 0 until mediaItemCount) {
+            val mediaItem = ctrl.getMediaItemAt(i)
+            if (mediaItem.mediaId == song.id.toString()) {
+                return i
+            }
+        }
+        return -1
     }
     
     fun play() {

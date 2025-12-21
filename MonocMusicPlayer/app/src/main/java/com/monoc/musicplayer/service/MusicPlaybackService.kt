@@ -8,6 +8,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.monoc.musicplayer.MainActivity
@@ -25,7 +26,18 @@ class MusicPlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         
+        // バッファリング設定を調整してBluetooth接続の安定性を向上
+        val loadControl = DefaultLoadControl.Builder()
+            .setBufferDurationsMs(
+                /* minBufferMs */ 15000,
+                /* maxBufferMs */ 50000,
+                /* bufferForPlaybackMs */ 2500,
+                /* bufferForPlaybackAfterRebufferMs */ 5000
+            )
+            .build()
+        
         player = ExoPlayer.Builder(this)
+            .setLoadControl(loadControl)
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
@@ -35,6 +47,7 @@ class MusicPlaybackService : MediaSessionService() {
             )
             .setHandleAudioBecomingNoisy(true)  // イヤホン抜いたら一時停止
             .setWakeMode(C.WAKE_MODE_LOCAL)  // CPU wake lock for stable playback
+            .setPauseAtEndOfMediaItems(false)  // メディアアイテム間でポーズしない
             .build()
         
         audioSessionId = player.audioSessionId
