@@ -35,6 +35,7 @@ sealed class Screen(val route: String) {
     object Playlists : Screen("playlists")
     object Favorites : Screen("favorites")
     object Search : Screen("search")
+    object YouTube : Screen("youtube")
     object PlaylistDetail : Screen("playlist/{playlistId}") {
         fun createRoute(playlistId: Long) = "playlist/$playlistId"
     }
@@ -197,6 +198,17 @@ fun MainContent(viewModel: MusicViewModel) {
                         )
                     )
                     NavigationBarItem(
+                        icon = { Icon(painterResource(R.drawable.ic_youtube), contentDescription = null) },
+                        label = { Text("YouTube") },
+                        selected = navController.currentDestination?.route == Screen.YouTube.route,
+                        onClick = { navController.navigate(Screen.YouTube.route) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = MaterialTheme.colorScheme.error,
+                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            indicatorColor = MaterialTheme.colorScheme.surfaceVariant
+                        )
+                    )
+                    NavigationBarItem(
                         icon = { Icon(painterResource(R.drawable.ic_heart), contentDescription = null) },
                         label = { Text(stringResource(R.string.favorites)) },
                         selected = navController.currentDestination?.route == Screen.Favorites.route,
@@ -224,6 +236,9 @@ fun MainContent(viewModel: MusicViewModel) {
             }
             composable(Screen.Search.route) {
                 SearchScreen(viewModel = viewModel)
+            }
+            composable(Screen.YouTube.route) {
+                YouTubeScreen(viewModel = viewModel)
             }
             composable(Screen.Playlists.route) {
                 PlaylistsScreen(

@@ -22,3 +22,8 @@ Thumbs.db
 
 # Memo
 memo.txt
+
+# Gradle downloads
+gradle-*-bin.zip
+gradle-*/
+!gradle-wrapper.jar

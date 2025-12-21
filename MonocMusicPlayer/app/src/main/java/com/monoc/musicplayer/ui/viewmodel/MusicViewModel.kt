@@ -11,6 +11,7 @@ import com.monoc.musicplayer.data.model.*
 import com.monoc.musicplayer.data.repository.MusicRepository
 import com.monoc.musicplayer.player.MusicPlayerController
 import com.monoc.musicplayer.service.MusicPlaybackService
+import com.monoc.musicplayer.youtube.YouTubeExtractor
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -23,7 +24,8 @@ class MusicViewModel(
     private val database: MusicDatabase,
     private val playerController: MusicPlayerController,
     private val equalizerManager: EqualizerManager,
-    private val playbackPreferences: PlaybackPreferences
+    private val playbackPreferences: PlaybackPreferences,
+    private val youtubeExtractor: YouTubeExtractor = YouTubeExtractor()
 ) : ViewModel() {
     
     // Songs
@@ -45,6 +47,16 @@ class MusicViewModel(
     private val _sleepTimerRemaining = MutableStateFlow<Long?>(null)
     val sleepTimerRemaining: StateFlow<Long?> = _sleepTimerRemaining.asStateFlow()
     private var sleepTimerJob: Job? = null
+    
+    // YouTube
+    private val _youtubeSearchResults = MutableStateFlow<List<YouTubeMedia>>(emptyList())
+    val youtubeSearchResults: StateFlow<List<YouTubeMedia>> = _youtubeSearchResults.asStateFlow()
+    
+    private val _isYouTubeLoading = MutableStateFlow(false)
+    val isYouTubeLoading: StateFlow<Boolean> = _isYouTubeLoading.asStateFlow()
+    
+    private val _youtubeError = MutableStateFlow<String?>(null)
+    val youtubeError: StateFlow<String?> = _youtubeError.asStateFlow()
     
     // Equalizer
     val equalizerState = equalizerManager.state
@@ -403,6 +415,91 @@ class MusicViewModel(
     
     fun getPlaylist(playlistId: Long): Flow<Playlist?> = flow {
         emit(database.playlistDao().getPlaylistById(playlistId))
+    }
+    
+    // YouTube Functions
+    fun searchYouTube(query: String, musicOnly: Boolean = true) {
+        viewModelScope.launch {
+            _isYouTubeLoading.value = true
+            _youtubeError.value = null
+            
+            try {
+                // URLが入力された場合は直接再生
+                if (youtubeExtractor.isYouTubeUrl(query)) {
+                    val videoId = youtubeExtractor.getVideoIdFromUrl(query)
+                    if (videoId != null) {
+                        val media = youtubeExtractor.getMediaDetails(videoId)
+                        if (media != null) {
+                            _youtubeSearchResults.value = listOf(media)
+                        } else {
+                            _youtubeError.value = "動画の情報を取得できませんでした"
+                        }
+                    } else {
+                        _youtubeError.value = "無効なURLです"
+                    }
+                } else {
+                    // 検索
+                    val result = if (musicOnly) {
+                        youtubeExtractor.searchMusic(query)
+                    } else {
+                        youtubeExtractor.search(query)
+                    }
+                    _youtubeSearchResults.value = result.items
+                    
+                    if (result.items.isEmpty()) {
+                        _youtubeError.value = null // 空の結果はエラーではない
+                    }
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                _youtubeError.value = "検索中にエラーが発生しました: ${e.message}"
+            } finally {
+                _isYouTubeLoading.value = false
+            }
+        }
+    }
+    
+    fun playYouTubeMedia(media: YouTubeMedia) {
+        viewModelScope.launch {
+            _isYouTubeLoading.value = true
+            _youtubeError.value = null
+            
+            try {
+                // ストリームURLを取得
+                val mediaWithStream = if (media.streamUrl != null) {
+                    media
+                } else {
+                    youtubeExtractor.getMediaDetails(media.id)
+                }
+                
+                val song = mediaWithStream?.toSong()
+                if (song != null) {
+                    // 現在のYouTube検索結果をキューとして設定
+                    val queue = _youtubeSearchResults.value
+                        .mapNotNull { 
+                            if (it.id == media.id) {
+                                song // 現在の曲は取得済みのストリームURLを使用
+                            } else {
+                                null // 他の曲は再生時に取得
+                            }
+                        }
+                    
+                    playerController.playSong(song, listOf(song))
+                } else {
+                    _youtubeError.value = "音声ストリームを取得できませんでした"
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                _youtubeError.value = "再生中にエラーが発生しました: ${e.message}"
+            } finally {
+                _isYouTubeLoading.value = false
+            }
+        }
+    }
+    
+    fun clearYouTubeSearch() {
+        _youtubeSearchResults.value = emptyList()
+        _youtubeError.value = null
     }
     
     override fun onCleared() {

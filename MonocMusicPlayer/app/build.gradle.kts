@@ -55,8 +55,13 @@ android {
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            excludes += "META-INF/DEPENDENCIES"
         }
     }
+}
+
+repositories {
+    maven { url = uri("https://jitpack.io") }
 }
 
 dependencies {
@@ -80,6 +85,8 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.2.0")
     implementation("androidx.media3:media3-session:1.2.0")
     implementation("androidx.media3:media3-ui:1.2.0")
+    implementation("androidx.media3:media3-exoplayer-hls:1.2.0")
+    implementation("androidx.media3:media3-exoplayer-dash:1.2.0")
     
     // Room database for playlists and favorites
     implementation("androidx.room:room-runtime:2.6.1")
@@ -97,6 +104,12 @@ dependencies {
     
     // ViewModel
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.6.2")
+    
+    // NewPipe Extractor for YouTube
+    implementation("com.github.ArmynC:NewPipeExtractor:v0.24.5")
+    
+    // OkHttp for network requests (required by NewPipe Extractor)
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
     
     // Permission handling
     implementation("com.google.accompanist:accompanist-permissions:0.32.0")
