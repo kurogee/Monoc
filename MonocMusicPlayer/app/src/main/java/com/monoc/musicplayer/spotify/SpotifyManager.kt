@@ -75,15 +75,23 @@ class SpotifyManager(private val context: Context) {
      * Spotifyに接続
      */
     fun connect() {
+        Log.d(TAG, "connect() called")
+        Log.d(TAG, "Client ID: ${SpotifyConfig.CLIENT_ID}")
+        Log.d(TAG, "Redirect URI: ${SpotifyConfig.REDIRECT_URI}")
+        
         if (!SpotifyConfig.isConfigured()) {
             _connectionError.value = "Spotify Client IDが設定されていません"
+            Log.e(TAG, "Client ID not configured")
             return
         }
         
         if (!isSpotifyInstalled()) {
             _connectionError.value = "Spotifyアプリがインストールされていません"
+            Log.e(TAG, "Spotify app not installed")
             return
         }
+        
+        Log.d(TAG, "Spotify app is installed, attempting connection...")
         
         val connectionParams = ConnectionParams.Builder(SpotifyConfig.CLIENT_ID)
             .setRedirectUri(SpotifyConfig.REDIRECT_URI)
@@ -93,15 +101,28 @@ class SpotifyManager(private val context: Context) {
         SpotifyAppRemote.connect(context, connectionParams, object : Connector.ConnectionListener {
             override fun onConnected(appRemote: SpotifyAppRemote) {
                 spotifyAppRemote = appRemote
-                Log.d(TAG, "Spotify connected")
+                Log.d(TAG, "Spotify connected successfully!")
                 _connectionError.value = null
                 _playbackState.value = _playbackState.value.copy(isConnected = true)
                 subscribeToPlayerState()
             }
             
             override fun onFailure(error: Throwable) {
-                Log.e(TAG, "Spotify connection failed", error)
-                _connectionError.value = error.message ?: "接続に失敗しました"
+                Log.e(TAG, "Spotify connection failed: ${error.javaClass.simpleName}")
+                Log.e(TAG, "Error message: ${error.message}")
+                Log.e(TAG, "Full error:", error)
+                
+                // より詳細なエラーメッセージを表示
+                val errorMsg = when {
+                    error.message?.contains("AUTHENTICATION_SERVICE_UNKNOWN") == true -> 
+                        "認証サービスエラー: Spotify DeveloperでRedirect URIとSHA1を確認してください"
+                    error.message?.contains("NOT_INSTALLED") == true -> 
+                        "Spotifyアプリがインストールされていません"
+                    error.message?.contains("AUTHORIZATION") == true ->
+                        "認証エラー: Spotify Developerでユーザー追加とAPIの設定を確認してください"
+                    else -> "接続失敗: ${error.message}"
+                }
+                _connectionError.value = errorMsg
                 _playbackState.value = _playbackState.value.copy(isConnected = false)
             }
         })
