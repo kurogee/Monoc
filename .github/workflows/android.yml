@@ -51,8 +51,16 @@ jobs:
     - name: Show Debug Keystore SHA1 (for Spotify)
       run: |
         echo "=== Debug Keystore SHA1 Fingerprint ==="
-        keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android 2>/dev/null | grep -A1 "SHA1:"
+        if [ -f ~/.android/debug.keystore ]; then
+          keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android 2>/dev/null | grep "SHA1:" || echo "SHA1 not found"
+        else
+          echo "debug.keystore not found, generating..."
+          mkdir -p ~/.android
+          keytool -genkey -v -keystore ~/.android/debug.keystore -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=Android Debug,O=Android,C=US"
+          keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android | grep "SHA1:"
+        fi
         echo "========================================"
+      continue-on-error: true
 
     - name: Build Release APK
       run: ./gradlew assembleRelease --no-daemon
