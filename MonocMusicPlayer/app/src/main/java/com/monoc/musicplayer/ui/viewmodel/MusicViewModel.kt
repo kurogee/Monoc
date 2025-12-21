@@ -162,16 +162,14 @@ class MusicViewModel(
         val shuffleEnabled = playbackPreferences.getShuffleEnabled()
         val repeatMode = playbackPreferences.getRepeatMode()
         
-        // Restore queue without starting playback
-        playerController.restoreQueue(
+        // Restore queue with all options (handles controller not ready case)
+        playerController.restoreQueueWithOptions(
             songs = queueSongs,
             startIndex = queueIndex.coerceIn(0, queueSongs.size - 1),
-            startPosition = position
+            startPosition = position,
+            shuffleEnabled = shuffleEnabled,
+            repeatMode = repeatMode
         )
-        
-        // Restore shuffle and repeat modes
-        playerController.setShuffleMode(shuffleEnabled)
-        playerController.setRepeatMode(repeatMode)
     }
     
     private fun restoreEqualizerSettings() {

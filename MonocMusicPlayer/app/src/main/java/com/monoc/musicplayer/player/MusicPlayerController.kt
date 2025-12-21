@@ -43,6 +43,20 @@ class MusicPlayerController(private val context: Context) {
     
     private var songList: List<Song> = emptyList()
     
+    // Pending restore state (for when restore is called before controller is ready)
+    private var pendingRestore: PendingRestoreState? = null
+    
+    private data class PendingRestoreState(
+        val songs: List<Song>,
+        val startIndex: Int,
+        val startPosition: Long,
+        val shuffleEnabled: Boolean = false,
+        val repeatMode: RepeatMode = RepeatMode.OFF
+    )
+    
+    // Callback for when controller is ready
+    private var onControllerReady: (() -> Unit)? = null
+    
     fun initialize() {
         val sessionToken = SessionToken(context, ComponentName(context, MusicPlaybackService::class.java))
         controllerFuture = MediaController.Builder(context, sessionToken).buildAsync()
@@ -50,6 +64,14 @@ class MusicPlayerController(private val context: Context) {
             controller = controllerFuture?.get()
             setupPlayerListener()
             startPositionUpdates()
+            
+            // Execute pending restore if any
+            pendingRestore?.let { pending ->
+                executeRestore(pending)
+                pendingRestore = null
+            }
+            
+            onControllerReady?.invoke()
         }, MoreExecutors.directExecutor())
     }
     
@@ -260,6 +282,25 @@ class MusicPlayerController(private val context: Context) {
     fun restoreQueue(songs: List<Song>, startIndex: Int, startPosition: Long) {
         if (songs.isEmpty()) return
         
+        val pending = PendingRestoreState(
+            songs = songs,
+            startIndex = startIndex,
+            startPosition = startPosition
+        )
+        
+        // If controller is ready, execute immediately; otherwise save for later
+        if (controller != null) {
+            executeRestore(pending)
+        } else {
+            pendingRestore = pending
+        }
+    }
+    
+    private fun executeRestore(state: PendingRestoreState) {
+        val songs = state.songs
+        val startIndex = state.startIndex
+        val startPosition = state.startPosition
+        
         songList = songs
         _currentQueue.value = songs
         
@@ -282,14 +323,51 @@ class MusicPlayerController(private val context: Context) {
             ctrl.setMediaItems(mediaItems, startIndex, startPosition)
             ctrl.prepare()
             // 再生は開始しない（一時停止状態）
+            
+            // Apply shuffle and repeat modes
+            ctrl.shuffleModeEnabled = state.shuffleEnabled
+            ctrl.repeatMode = when (state.repeatMode) {
+                RepeatMode.OFF -> Player.REPEAT_MODE_OFF
+                RepeatMode.ONE -> Player.REPEAT_MODE_ONE
+                RepeatMode.ALL -> Player.REPEAT_MODE_ALL
+            }
         }
         
         val safeIndex = startIndex.coerceIn(0, songs.size - 1)
         _playbackState.value = _playbackState.value.copy(
             currentSong = songs[safeIndex],
-            currentPosition = startPosition
+            currentPosition = startPosition,
+            shuffleEnabled = state.shuffleEnabled,
+            repeatMode = state.repeatMode
         )
         _currentIndex.value = safeIndex
+    }
+    
+    /**
+     * キューを復元（シャッフル・リピート込み）
+     */
+    fun restoreQueueWithOptions(
+        songs: List<Song>,
+        startIndex: Int,
+        startPosition: Long,
+        shuffleEnabled: Boolean,
+        repeatMode: RepeatMode
+    ) {
+        if (songs.isEmpty()) return
+        
+        val pending = PendingRestoreState(
+            songs = songs,
+            startIndex = startIndex,
+            startPosition = startPosition,
+            shuffleEnabled = shuffleEnabled,
+            repeatMode = repeatMode
+        )
+        
+        if (controller != null) {
+            executeRestore(pending)
+        } else {
+            pendingRestore = pending
+        }
     }
     
     /**
