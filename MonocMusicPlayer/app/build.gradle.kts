@@ -60,10 +60,6 @@ android {
     }
 }
 
-repositories {
-    maven { url = uri("https://jitpack.io") }
-}
-
 dependencies {
     // Core Android
     implementation("androidx.core:core-ktx:1.12.0")
