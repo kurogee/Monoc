@@ -102,7 +102,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.6.2")
     
     // NewPipe Extractor for YouTube
-    implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.24.2")
+    implementation("com.github.TeamNewPipe.NewPipeExtractor:extractor:v0.24.2")
+    implementation("com.github.TeamNewPipe.NewPipeExtractor:timeago-parser:v0.24.2")
     
     // OkHttp for network requests (required by NewPipe Extractor)
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
