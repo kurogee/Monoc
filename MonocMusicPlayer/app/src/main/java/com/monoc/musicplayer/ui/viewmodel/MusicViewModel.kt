@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.monoc.musicplayer.audio.EqualizerManager
 import com.monoc.musicplayer.data.local.MusicDatabase
+import com.monoc.musicplayer.data.local.PlaybackPreferences
 import com.monoc.musicplayer.data.model.*
 import com.monoc.musicplayer.data.repository.MusicRepository
 import com.monoc.musicplayer.player.MusicPlayerController
@@ -21,7 +22,8 @@ class MusicViewModel(
     private val musicRepository: MusicRepository,
     private val database: MusicDatabase,
     private val playerController: MusicPlayerController,
-    private val equalizerManager: EqualizerManager
+    private val equalizerManager: EqualizerManager,
+    private val playbackPreferences: PlaybackPreferences
 ) : ViewModel() {
     
     // Songs
@@ -77,6 +79,9 @@ class MusicViewModel(
     private val _recentlyPlayed = MutableStateFlow<List<Song>>(emptyList())
     val recentlyPlayed: StateFlow<List<Song>> = _recentlyPlayed.asStateFlow()
     
+    // Restoration flag
+    private var hasRestoredState = false
+    
     init {
         playerController.initialize()
         
@@ -85,7 +90,17 @@ class MusicViewModel(
             playbackState.collect { state ->
                 if (state.currentSong != null && MusicPlaybackService.audioSessionId != 0) {
                     equalizerManager.initialize(MusicPlaybackService.audioSessionId)
+                    // Restore equalizer settings
+                    restoreEqualizerSettings()
                 }
+            }
+        }
+        
+        // Auto-save playback state periodically
+        viewModelScope.launch {
+            while (true) {
+                delay(5000) // Save every 5 seconds
+                savePlaybackState()
             }
         }
         
@@ -122,8 +137,83 @@ class MusicViewModel(
             musicRepository.getAllSongs().collect { songList ->
                 _songs.value = sortSongs(songList)
                 _isLoading.value = false
+                
+                // Restore playback state after songs are loaded (only once)
+                if (!hasRestoredState && songList.isNotEmpty()) {
+                    hasRestoredState = true
+                    restorePlaybackState(songList)
+                }
             }
         }
+    }
+    
+    private fun restorePlaybackState(allSongs: List<Song>) {
+        val savedQueueIds = playbackPreferences.getQueueSongIds()
+        if (savedQueueIds.isEmpty()) return
+        
+        // Map song IDs to Song objects
+        val songMap = allSongs.associateBy { it.id }
+        val queueSongs = savedQueueIds.mapNotNull { songMap[it] }
+        
+        if (queueSongs.isEmpty()) return
+        
+        val queueIndex = playbackPreferences.getQueueIndex()
+        val position = playbackPreferences.getCurrentPosition()
+        val shuffleEnabled = playbackPreferences.getShuffleEnabled()
+        val repeatMode = playbackPreferences.getRepeatMode()
+        
+        // Restore queue without starting playback
+        playerController.restoreQueue(
+            songs = queueSongs,
+            startIndex = queueIndex.coerceIn(0, queueSongs.size - 1),
+            startPosition = position
+        )
+        
+        // Restore shuffle and repeat modes
+        playerController.setShuffleMode(shuffleEnabled)
+        playerController.setRepeatMode(repeatMode)
+    }
+    
+    private fun restoreEqualizerSettings() {
+        if (playbackPreferences.getEqualizerEnabled()) {
+            equalizerManager.setEnabled(true)
+            val presetIndex = playbackPreferences.getEqualizerPresetIndex()
+            if (presetIndex >= 0) {
+                equalizerManager.applyPreset(presetIndex)
+            } else {
+                // Custom band levels
+                val bandLevels = playbackPreferences.getEqualizerBandLevels()
+                bandLevels.forEachIndexed { index, level ->
+                    equalizerManager.setBandLevel(index, level)
+                }
+            }
+        }
+    }
+    
+    private fun savePlaybackState() {
+        val state = playbackState.value
+        val queue = currentQueue.value
+        val index = currentIndex.value
+        
+        if (queue.isNotEmpty()) {
+            playbackPreferences.savePlaybackState(
+                currentSongId = state.currentSong?.id,
+                currentPosition = state.position,
+                queueSongIds = queue.map { it.id },
+                queueIndex = index,
+                shuffleEnabled = state.shuffleEnabled,
+                repeatMode = state.repeatMode
+            )
+        }
+    }
+    
+    fun saveEqualizerSettings() {
+        val eqState = equalizerState.value
+        playbackPreferences.saveEqualizerState(
+            enabled = eqState.isEnabled,
+            presetIndex = eqState.currentPresetIndex,
+            bandLevels = eqState.bandLevels
+        )
     }
     
     private fun sortSongs(songs: List<Song>): List<Song> {
@@ -245,14 +335,17 @@ class MusicViewModel(
     // Equalizer
     fun setEqualizerEnabled(enabled: Boolean) {
         equalizerManager.setEnabled(enabled)
+        saveEqualizerSettings()
     }
     
     fun setEqualizerPreset(presetIndex: Int) {
         equalizerManager.applyPreset(presetIndex)
+        saveEqualizerSettings()
     }
     
     fun setEqualizerBandLevel(bandIndex: Int, level: Int) {
         equalizerManager.setBandLevel(bandIndex, level)
+        saveEqualizerSettings()
     }
     
     // Favorites
@@ -316,6 +409,9 @@ class MusicViewModel(
     
     override fun onCleared() {
         super.onCleared()
+        // Final save before cleanup
+        savePlaybackState()
+        saveEqualizerSettings()
         playerController.release()
         equalizerManager.release()
     }
@@ -329,7 +425,8 @@ class MusicViewModelFactory(private val context: Context) : ViewModelProvider.Fa
             val database = MusicDatabase.getDatabase(context)
             val playerController = MusicPlayerController(context)
             val equalizerManager = EqualizerManager(context)
-            return MusicViewModel(repository, database, playerController, equalizerManager) as T
+            val playbackPreferences = PlaybackPreferences(context)
+            return MusicViewModel(repository, database, playerController, equalizerManager, playbackPreferences) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
     }

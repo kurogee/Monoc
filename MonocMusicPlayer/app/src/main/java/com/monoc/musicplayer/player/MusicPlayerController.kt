@@ -254,6 +254,62 @@ class MusicPlayerController(private val context: Context) {
         controller?.seekTo(index, 0)
     }
     
+    /**
+     * 保存された状態からキューを復元（再生は開始しない）
+     */
+    fun restoreQueue(songs: List<Song>, startIndex: Int, startPosition: Long) {
+        if (songs.isEmpty()) return
+        
+        songList = songs
+        _currentQueue.value = songs
+        
+        val mediaItems = songs.map { song ->
+            MediaItem.Builder()
+                .setUri(song.uri)
+                .setMediaId(song.id.toString())
+                .setMediaMetadata(
+                    MediaMetadata.Builder()
+                        .setTitle(song.title)
+                        .setArtist(song.artist)
+                        .setAlbumTitle(song.album)
+                        .setArtworkUri(song.albumArtUri)
+                        .build()
+                )
+                .build()
+        }
+        
+        controller?.let { ctrl ->
+            ctrl.setMediaItems(mediaItems, startIndex, startPosition)
+            ctrl.prepare()
+            // 再生は開始しない（一時停止状態）
+        }
+        
+        val safeIndex = startIndex.coerceIn(0, songs.size - 1)
+        _playbackState.value = _playbackState.value.copy(
+            currentSong = songs[safeIndex],
+            currentPosition = startPosition
+        )
+        _currentIndex.value = safeIndex
+    }
+    
+    /**
+     * シャッフルモードを設定
+     */
+    fun setShuffleMode(enabled: Boolean) {
+        controller?.shuffleModeEnabled = enabled
+    }
+    
+    /**
+     * リピートモードを設定
+     */
+    fun setRepeatMode(mode: RepeatMode) {
+        controller?.repeatMode = when (mode) {
+            RepeatMode.OFF -> Player.REPEAT_MODE_OFF
+            RepeatMode.ONE -> Player.REPEAT_MODE_ONE
+            RepeatMode.ALL -> Player.REPEAT_MODE_ALL
+        }
+    }
+    
     fun release() {
         positionUpdateJob?.cancel()
         controllerFuture?.let { MediaController.releaseFuture(it) }
