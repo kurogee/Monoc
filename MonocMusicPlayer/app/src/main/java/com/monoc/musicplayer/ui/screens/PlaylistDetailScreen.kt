@@ -138,7 +138,7 @@ fun PlaylistDetailScreen(
         AddSongsDialog(
             allSongs = allSongs,
             existingSongIds = songs.map { it.id }.toSet(),
-            favoriteSongIds = favoriteSongIds,
+            favoriteSongIds = favoriteSongIds.toSet(),
             onDismiss = { showAddSongsDialog = false },
             onAddSong = { songId ->
                 viewModel.addToPlaylist(playlistId, songId)

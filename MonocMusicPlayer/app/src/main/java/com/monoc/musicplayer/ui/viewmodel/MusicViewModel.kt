@@ -198,7 +198,7 @@ class MusicViewModel(
         if (queue.isNotEmpty()) {
             playbackPreferences.savePlaybackState(
                 currentSongId = state.currentSong?.id,
-                currentPosition = state.position,
+                currentPosition = state.currentPosition,
                 queueSongIds = queue.map { it.id },
                 queueIndex = index,
                 shuffleEnabled = state.shuffleEnabled,
