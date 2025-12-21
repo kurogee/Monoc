@@ -36,7 +36,8 @@ jobs:
       run: |
         mkdir -p app/libs
         curl -L -o app/libs/spotify-app-remote-release-0.8.0.aar \
-          "https://github.com/spotify/android-sdk/releases/download/v0.8.0/spotify-app-remote-release-0.8.0.aar"
+          "https://github.com/spotify/android-sdk/releases/download/v0.8.0-appremote_v2.1.0-auth/spotify-app-remote-release-0.8.0.aar"
+        ls -la app/libs/
       working-directory: ./MonocMusicPlayer
 
     - name: Generate Gradle Wrapper
