@@ -4,10 +4,12 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.monoc.musicplayer.audio.EqualizerManager
 import com.monoc.musicplayer.data.local.MusicDatabase
 import com.monoc.musicplayer.data.model.*
 import com.monoc.musicplayer.data.repository.MusicRepository
 import com.monoc.musicplayer.player.MusicPlayerController
+import com.monoc.musicplayer.service.MusicPlaybackService
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -18,7 +20,8 @@ import kotlinx.coroutines.launch
 class MusicViewModel(
     private val musicRepository: MusicRepository,
     private val database: MusicDatabase,
-    private val playerController: MusicPlayerController
+    private val playerController: MusicPlayerController,
+    private val equalizerManager: EqualizerManager
 ) : ViewModel() {
     
     // Songs
@@ -40,6 +43,10 @@ class MusicViewModel(
     private val _sleepTimerRemaining = MutableStateFlow<Long?>(null)
     val sleepTimerRemaining: StateFlow<Long?> = _sleepTimerRemaining.asStateFlow()
     private var sleepTimerJob: Job? = null
+    
+    // Equalizer
+    val equalizerState = equalizerManager.state
+    val equalizerPresets = equalizerManager.presets
     
     // Search
     private val _searchQuery = MutableStateFlow("")
@@ -63,9 +70,6 @@ class MusicViewModel(
         .getFavoriteSongIds()
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
     
-    // Alarms
-    val alarms: Flow<List<MusicAlarm>> = database.musicAlarmDao().getAllAlarms()
-    
     private val _favoriteSongs = MutableStateFlow<List<Song>>(emptyList())
     val favoriteSongs: StateFlow<List<Song>> = _favoriteSongs.asStateFlow()
     
@@ -75,6 +79,15 @@ class MusicViewModel(
     
     init {
         playerController.initialize()
+        
+        // Initialize equalizer when playback starts
+        viewModelScope.launch {
+            playbackState.collect { state ->
+                if (state.currentSong != null && MusicPlaybackService.audioSessionId != 0) {
+                    equalizerManager.initialize(MusicPlaybackService.audioSessionId)
+                }
+            }
+        }
         
         // Load favorite songs when favorite IDs change
         viewModelScope.launch {
@@ -229,6 +242,19 @@ class MusicViewModel(
         playerController.skipToIndex(index)
     }
     
+    // Equalizer
+    fun setEqualizerEnabled(enabled: Boolean) {
+        equalizerManager.setEnabled(enabled)
+    }
+    
+    fun setEqualizerPreset(presetIndex: Int) {
+        equalizerManager.applyPreset(presetIndex)
+    }
+    
+    fun setEqualizerBandLevel(bandIndex: Int, level: Int) {
+        equalizerManager.setBandLevel(bandIndex, level)
+    }
+    
     // Favorites
     fun toggleFavorite(songId: Long) {
         viewModelScope.launch {
@@ -288,34 +314,10 @@ class MusicViewModel(
         emit(database.playlistDao().getPlaylistById(playlistId))
     }
     
-    // Alarms
-    fun addAlarm(alarm: MusicAlarm) {
-        viewModelScope.launch {
-            database.musicAlarmDao().insertAlarm(alarm)
-        }
-    }
-    
-    fun updateAlarm(alarm: MusicAlarm) {
-        viewModelScope.launch {
-            database.musicAlarmDao().updateAlarm(alarm)
-        }
-    }
-    
-    fun deleteAlarm(alarm: MusicAlarm) {
-        viewModelScope.launch {
-            database.musicAlarmDao().deleteAlarm(alarm)
-        }
-    }
-    
-    fun setAlarmEnabled(alarmId: Long, enabled: Boolean) {
-        viewModelScope.launch {
-            database.musicAlarmDao().setAlarmEnabled(alarmId, enabled)
-        }
-    }
-    
     override fun onCleared() {
         super.onCleared()
         playerController.release()
+        equalizerManager.release()
     }
 }
 
@@ -326,7 +328,8 @@ class MusicViewModelFactory(private val context: Context) : ViewModelProvider.Fa
             val repository = MusicRepository(context)
             val database = MusicDatabase.getDatabase(context)
             val playerController = MusicPlayerController(context)
-            return MusicViewModel(repository, database, playerController) as T
+            val equalizerManager = EqualizerManager(context)
+            return MusicViewModel(repository, database, playerController, equalizerManager) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class")
     }

@@ -101,7 +101,7 @@ fun HomeScreen(
                                 RecentSongCard(
                                     song = song,
                                     isPlaying = playbackState.currentSong?.id == song.id && playbackState.isPlaying,
-                                    onClick = { viewModel.playSong(song, recentlyPlayed) }
+                                    onClick = { viewModel.playSong(song, songs) }  // 全曲リストをキューに設定
                                 )
                             }
                         }

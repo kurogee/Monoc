@@ -1,15 +1,23 @@
 package com.monoc.musicplayer.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import coil.compose.AsyncImage
 import com.monoc.musicplayer.R
 import com.monoc.musicplayer.data.model.Song
 import com.monoc.musicplayer.ui.viewmodel.MusicViewModel
@@ -25,6 +33,7 @@ fun PlaylistDetailScreen(
     val songs by viewModel.getPlaylistSongs(playlistId).collectAsState(initial = emptyList())
     val allSongs by viewModel.songs.collectAsState()
     val playbackState by viewModel.playbackState.collectAsState()
+    val favoriteSongIds by viewModel.favoriteSongIds.collectAsState()
     
     var showAddSongsDialog by remember { mutableStateOf(false) }
     
@@ -129,6 +138,7 @@ fun PlaylistDetailScreen(
         AddSongsDialog(
             allSongs = allSongs,
             existingSongIds = songs.map { it.id }.toSet(),
+            favoriteSongIds = favoriteSongIds,
             onDismiss = { showAddSongsDialog = false },
             onAddSong = { songId ->
                 viewModel.addToPlaylist(playlistId, songId)
@@ -158,54 +168,227 @@ fun PlaylistSongItem(
 fun AddSongsDialog(
     allSongs: List<Song>,
     existingSongIds: Set<Long>,
+    favoriteSongIds: Set<Long>,
     onDismiss: () -> Unit,
     onAddSong: (Long) -> Unit
 ) {
+    var searchQuery by remember { mutableStateOf("") }
+    var showFavoritesOnly by remember { mutableStateOf(false) }
+    
     val availableSongs = allSongs.filter { it.id !in existingSongIds }
     
-    AlertDialog(
+    val filteredSongs = availableSongs.filter { song ->
+        val matchesSearch = searchQuery.isEmpty() || 
+            song.title.contains(searchQuery, ignoreCase = true) ||
+            song.artist.contains(searchQuery, ignoreCase = true) ||
+            song.album.contains(searchQuery, ignoreCase = true)
+        val matchesFavorite = !showFavoritesOnly || song.id in favoriteSongIds
+        matchesSearch && matchesFavorite
+    }
+    
+    Dialog(
         onDismissRequest = onDismiss,
-        title = { Text("曲を追加") },
-        text = {
-            if (availableSongs.isEmpty()) {
-                Text("追加できる曲がありません")
-            } else {
-                LazyColumn(
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth(0.95f)
+                .fillMaxHeight(0.85f),
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface
+        ) {
+            Column(
+                modifier = Modifier.fillMaxSize()
+            ) {
+                // Header
+                TopAppBar(
+                    title = { Text("曲を追加") },
+                    navigationIcon = {
+                        IconButton(onClick = onDismiss) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_close),
+                                contentDescription = "Close"
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface
+                    )
+                )
+                
+                // Search bar
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = { Text("曲を検索...") },
+                    leadingIcon = {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_search),
+                            contentDescription = null
+                        )
+                    },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { searchQuery = "" }) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_close),
+                                    contentDescription = "Clear"
+                                )
+                            }
+                        }
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(max = 400.dp)
+                        .padding(horizontal = 16.dp),
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp)
+                )
+                
+                Spacer(modifier = Modifier.height(8.dp))
+                
+                // Filter chips
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(availableSongs) { song ->
-                        ListItem(
-                            headlineContent = { 
-                                Text(
-                                    text = song.title,
-                                    maxLines = 1
+                    FilterChip(
+                        selected = !showFavoritesOnly,
+                        onClick = { showFavoritesOnly = false },
+                        label = { Text("すべて") }
+                    )
+                    FilterChip(
+                        selected = showFavoritesOnly,
+                        onClick = { showFavoritesOnly = true },
+                        label = { Text("お気に入り") },
+                        leadingIcon = if (showFavoritesOnly) {
+                            {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_heart_filled),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
                                 )
-                            },
-                            supportingContent = {
-                                Text(
-                                    text = song.artist,
-                                    maxLines = 1
-                                )
-                            },
-                            trailingContent = {
-                                IconButton(onClick = { onAddSong(song.id) }) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.ic_add),
-                                        contentDescription = "Add"
-                                    )
-                                }
                             }
+                        } else null
+                    )
+                }
+                
+                Spacer(modifier = Modifier.height(8.dp))
+                
+                // Song count
+                Text(
+                    text = "${filteredSongs.size}曲",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                )
+                
+                // Song list
+                if (filteredSongs.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .weight(1f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (availableSongs.isEmpty()) "追加できる曲がありません" else "曲が見つかりません",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                    ) {
+                        items(filteredSongs) { song ->
+                            AddSongItem(
+                                song = song,
+                                isFavorite = song.id in favoriteSongIds,
+                                onAdd = { onAddSong(song.id) }
+                            )
+                        }
                     }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("完了")
-            }
         }
-    )
+    }
+}
+
+@Composable
+private fun AddSongItem(
+    song: Song,
+    isFavorite: Boolean,
+    onAdd: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onAdd)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // Album Art
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            AsyncImage(
+                model = song.albumArtUri,
+                contentDescription = song.album,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+                error = painterResource(R.drawable.ic_album),
+                placeholder = painterResource(R.drawable.ic_album)
+            )
+        }
+        
+        Spacer(modifier = Modifier.width(12.dp))
+        
+        // Song info
+        Column(
+            modifier = Modifier.weight(1f)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = song.title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                if (isFavorite) {
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Icon(
+                        painter = painterResource(R.drawable.ic_heart_filled),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+            }
+            Text(
+                text = song.artist,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        
+        // Add button
+        IconButton(onClick = onAdd) {
+            Icon(
+                painter = painterResource(R.drawable.ic_add),
+                contentDescription = "Add",
+                tint = MaterialTheme.colorScheme.primary
+            )
+        }
+    }
 }

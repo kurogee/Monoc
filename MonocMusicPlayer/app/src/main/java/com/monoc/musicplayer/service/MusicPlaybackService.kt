@@ -2,6 +2,7 @@ package com.monoc.musicplayer.service
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.os.PowerManager
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -16,6 +17,11 @@ class MusicPlaybackService : MediaSessionService() {
     private var mediaSession: MediaSession? = null
     private lateinit var player: ExoPlayer
     
+    companion object {
+        var audioSessionId: Int = 0
+            private set
+    }
+    
     override fun onCreate() {
         super.onCreate()
         
@@ -25,10 +31,13 @@ class MusicPlaybackService : MediaSessionService() {
                     .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
                     .setUsage(C.USAGE_MEDIA)
                     .build(),
-                true
+                true  // handleAudioFocus
             )
-            .setHandleAudioBecomingNoisy(true)
+            .setHandleAudioBecomingNoisy(true)  // イヤホン抜いたら一時停止
+            .setWakeMode(C.WAKE_MODE_LOCAL)  // CPU wake lock for stable playback
             .build()
+        
+        audioSessionId = player.audioSessionId
         
         val sessionActivityPendingIntent = PendingIntent.getActivity(
             this,

@@ -29,6 +29,7 @@ fun QueueScreen(
     val queue by viewModel.currentQueue.collectAsState()
     val playbackState by viewModel.playbackState.collectAsState()
     val currentSong = playbackState.currentSong
+    val isShuffleEnabled = playbackState.shuffleEnabled
     
     // 現在の曲のインデックスをキューから探す
     val currentIndex = queue.indexOfFirst { it.id == currentSong?.id }
@@ -106,8 +107,8 @@ fun QueueScreen(
                     }
                 }
                 
-                // Up Next
-                if (currentIndex >= 0 && currentIndex < queue.size - 1) {
+                // Up Next - シャッフル時は順序が不定なので表示しない
+                if (!isShuffleEnabled && currentIndex >= 0 && currentIndex < queue.size - 1) {
                     item {
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(
@@ -124,6 +125,23 @@ fun QueueScreen(
                             isPlaying = false,
                             isCurrent = false,
                             onClick = { viewModel.skipToIndex(currentIndex + 1 + index) }
+                        )
+                    }
+                } else if (isShuffleEnabled) {
+                    // シャッフルモード時の説明
+                    item {
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(
+                            text = "シャッフル再生中 (${queue.size}曲)",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                        )
+                        Text(
+                            text = "次の曲はランダムに選ばれます",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp)
                         )
                     }
                 }

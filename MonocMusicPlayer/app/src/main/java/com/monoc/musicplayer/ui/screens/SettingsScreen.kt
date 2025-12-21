@@ -21,7 +21,7 @@ import com.monoc.musicplayer.ui.viewmodel.MusicViewModel
 fun SettingsScreen(
     viewModel: MusicViewModel,
     onBack: () -> Unit,
-    onNavigateToAlarm: () -> Unit = {}
+    onNavigateToEqualizer: () -> Unit = {}
 ) {
     val themeMode by viewModel.themeMode.collectAsState()
     val sortOrder by viewModel.sortOrder.collectAsState()
@@ -99,6 +99,15 @@ fun SettingsScreen(
             
             item {
                 SettingsItem(
+                    icon = R.drawable.ic_equalizer,
+                    title = "イコライザ",
+                    subtitle = "音質を調整",
+                    onClick = onNavigateToEqualizer
+                )
+            }
+            
+            item {
+                SettingsItem(
                     icon = if (sleepTimerRemaining != null) R.drawable.ic_timer_off else R.drawable.ic_sleep_timer,
                     title = "スリープタイマー",
                     subtitle = if (sleepTimerRemaining != null) {
@@ -107,20 +116,6 @@ fun SettingsScreen(
                         "オフ"
                     },
                     onClick = { showSleepTimerDialog = true }
-                )
-            }
-            
-            // Alarm section
-            item {
-                SettingsCategory(title = "アラーム")
-            }
-            
-            item {
-                SettingsItem(
-                    icon = R.drawable.ic_alarm,
-                    title = "ミュージックアラーム",
-                    subtitle = "好きな曲で目覚める",
-                    onClick = onNavigateToAlarm
                 )
             }
         }

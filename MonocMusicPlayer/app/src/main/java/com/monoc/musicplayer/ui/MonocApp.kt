@@ -41,7 +41,7 @@ sealed class Screen(val route: String) {
     object NowPlaying : Screen("nowplaying")
     object Queue : Screen("queue")
     object Settings : Screen("settings")
-    object Alarm : Screen("alarm")
+    object Equalizer : Screen("equalizer")
 }
 
 @OptIn(ExperimentalPermissionsApi::class)
@@ -263,13 +263,17 @@ fun MainContent(viewModel: MusicViewModel) {
                 SettingsScreen(
                     viewModel = viewModel,
                     onBack = { navController.popBackStack() },
-                    onNavigateToAlarm = { navController.navigate(Screen.Alarm.route) }
+                    onNavigateToEqualizer = { navController.navigate(Screen.Equalizer.route) }
                 )
             }
-            composable(Screen.Alarm.route) {
-                AlarmScreen(
-                    viewModel = viewModel,
-                    onBack = { navController.popBackStack() }
+            composable(Screen.Equalizer.route) {
+                EqualizerScreen(
+                    state = viewModel.equalizerState.collectAsState().value,
+                    presetNames = viewModel.equalizerPresets.map { it.name },
+                    onBack = { navController.popBackStack() },
+                    onEnabledChange = { viewModel.setEqualizerEnabled(it) },
+                    onPresetSelect = { viewModel.setEqualizerPreset(it) },
+                    onBandLevelChange = { band, level -> viewModel.setEqualizerBandLevel(band, level) }
                 )
             }
         }
