@@ -24,7 +24,6 @@ import com.google.accompanist.permissions.isGranted
 import com.google.accompanist.permissions.rememberPermissionState
 import com.monoc.musicplayer.R
 import com.monoc.musicplayer.data.model.ThemeMode
-import com.monoc.musicplayer.spotify.SpotifyManager
 import com.monoc.musicplayer.ui.screens.*
 import com.monoc.musicplayer.ui.theme.MonocTheme
 import com.monoc.musicplayer.ui.viewmodel.MusicViewModel
@@ -43,7 +42,6 @@ sealed class Screen(val route: String) {
     object Queue : Screen("queue")
     object Settings : Screen("settings")
     object Equalizer : Screen("equalizer")
-    object Spotify : Screen("spotify")
 }
 
 @OptIn(ExperimentalPermissionsApi::class)
@@ -146,16 +144,6 @@ fun MainContent(viewModel: MusicViewModel) {
     val context = LocalContext.current
     val navController = rememberNavController()
     val playbackState by viewModel.playbackState.collectAsState()
-    
-    // Spotify Manager
-    val spotifyManager = remember { SpotifyManager(context) }
-    
-    // Cleanup on dispose
-    DisposableEffect(Unit) {
-        onDispose {
-            spotifyManager.disconnect()
-        }
-    }
     
     Scaffold(
         bottomBar = {
@@ -276,8 +264,7 @@ fun MainContent(viewModel: MusicViewModel) {
                 SettingsScreen(
                     viewModel = viewModel,
                     onBack = { navController.popBackStack() },
-                    onNavigateToEqualizer = { navController.navigate(Screen.Equalizer.route) },
-                    onNavigateToSpotify = { navController.navigate(Screen.Spotify.route) }
+                    onNavigateToEqualizer = { navController.navigate(Screen.Equalizer.route) }
                 )
             }
             composable(Screen.Equalizer.route) {
@@ -288,12 +275,6 @@ fun MainContent(viewModel: MusicViewModel) {
                     onEnabledChange = { viewModel.setEqualizerEnabled(it) },
                     onPresetSelect = { viewModel.setEqualizerPreset(it) },
                     onBandLevelChange = { band, level -> viewModel.setEqualizerBandLevel(band, level) }
-                )
-            }
-            composable(Screen.Spotify.route) {
-                SpotifyScreen(
-                    spotifyManager = spotifyManager,
-                    onBack = { navController.popBackStack() }
                 )
             }
         }

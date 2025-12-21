@@ -101,13 +101,6 @@ dependencies {
     // Permission handling
     implementation("com.google.accompanist:accompanist-permissions:0.32.0")
     
-    // Spotify App Remote SDK
-    implementation(files("libs/spotify-app-remote-release-0.8.0.aar"))
-    implementation("com.google.code.gson:gson:2.10.1")
-    
-    // Spotify Web API (for search)
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    
     // Testing
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.1.5")

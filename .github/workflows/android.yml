@@ -32,14 +32,6 @@ jobs:
       run: chmod +x gradlew
       working-directory: ./MonocMusicPlayer
 
-    - name: Download Spotify App Remote SDK
-      run: |
-        mkdir -p app/libs
-        curl -L -o app/libs/spotify-app-remote-release-0.8.0.aar \
-          "https://github.com/spotify/android-sdk/releases/download/v0.8.0-appremote_v2.1.0-auth/spotify-app-remote-release-0.8.0.aar"
-        ls -la app/libs/
-      working-directory: ./MonocMusicPlayer
-
     - name: Generate Gradle Wrapper
       run: gradle wrapper --gradle-version 8.2
       working-directory: ./MonocMusicPlayer
@@ -47,20 +39,6 @@ jobs:
     - name: Build Debug APK
       run: ./gradlew assembleDebug --no-daemon
       working-directory: ./MonocMusicPlayer
-
-    - name: Show Debug Keystore SHA1 (for Spotify)
-      run: |
-        echo "=== Debug Keystore SHA1 Fingerprint ==="
-        if [ -f ~/.android/debug.keystore ]; then
-          keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android 2>/dev/null | grep "SHA1:" || echo "SHA1 not found"
-        else
-          echo "debug.keystore not found, generating..."
-          mkdir -p ~/.android
-          keytool -genkey -v -keystore ~/.android/debug.keystore -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -storepass android -keypass android -dname "CN=Android Debug,O=Android,C=US"
-          keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android | grep "SHA1:"
-        fi
-        echo "========================================"
-      continue-on-error: true
 
     - name: Build Release APK
       run: ./gradlew assembleRelease --no-daemon

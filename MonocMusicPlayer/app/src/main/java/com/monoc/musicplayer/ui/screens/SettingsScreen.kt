@@ -21,8 +21,7 @@ import com.monoc.musicplayer.ui.viewmodel.MusicViewModel
 fun SettingsScreen(
     viewModel: MusicViewModel,
     onBack: () -> Unit,
-    onNavigateToEqualizer: () -> Unit = {},
-    onNavigateToSpotify: () -> Unit = {}
+    onNavigateToEqualizer: () -> Unit = {}
 ) {
     val themeMode by viewModel.themeMode.collectAsState()
     val sortOrder by viewModel.sortOrder.collectAsState()
@@ -104,20 +103,6 @@ fun SettingsScreen(
                     title = "イコライザ",
                     subtitle = "音質を調整",
                     onClick = onNavigateToEqualizer
-                )
-            }
-            
-            // External services section
-            item {
-                SettingsCategory(title = "外部サービス連携")
-            }
-            
-            item {
-                SettingsItem(
-                    icon = R.drawable.ic_music_note,
-                    title = "Spotify",
-                    subtitle = "Spotifyアプリと連携して再生",
-                    onClick = onNavigateToSpotify
                 )
             }
             

@@ -16,6 +16,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.monoc.musicplayer.R
@@ -336,15 +337,27 @@ fun PlayerControls(
         verticalAlignment = Alignment.CenterVertically
     ) {
         // Shuffle
-        IconButton(onClick = onShuffle) {
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(
+                    if (playbackState.shuffleEnabled) 
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+                    else 
+                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                )
+                .clickable { onShuffle() },
+            contentAlignment = Alignment.Center
+        ) {
             Icon(
                 painter = painterResource(R.drawable.ic_shuffle),
                 contentDescription = "Shuffle",
                 tint = if (playbackState.shuffleEnabled) 
-                    MaterialTheme.colorScheme.primary 
+                    MaterialTheme.colorScheme.primary
                 else 
-                    MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(24.dp)
+                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                modifier = Modifier.size(22.dp)
             )
         }
         
@@ -384,16 +397,41 @@ fun PlayerControls(
         }
         
         // Repeat
-        IconButton(onClick = onRepeat) {
-            Icon(
-                painter = painterResource(R.drawable.ic_loop),
-                contentDescription = "Repeat",
-                tint = when (playbackState.repeatMode) {
-                    RepeatMode.OFF -> MaterialTheme.colorScheme.onSurfaceVariant
-                    RepeatMode.ONE, RepeatMode.ALL -> MaterialTheme.colorScheme.primary
-                },
-                modifier = Modifier.size(24.dp)
-            )
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(
+                    when (playbackState.repeatMode) {
+                        RepeatMode.OFF -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                        RepeatMode.ONE, RepeatMode.ALL -> MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+                    }
+                )
+                .clickable { onRepeat() },
+            contentAlignment = Alignment.Center
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_loop),
+                    contentDescription = "Repeat",
+                    tint = when (playbackState.repeatMode) {
+                        RepeatMode.OFF -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                        RepeatMode.ONE, RepeatMode.ALL -> MaterialTheme.colorScheme.primary
+                    },
+                    modifier = Modifier.size(22.dp)
+                )
+                // Show "1" indicator for repeat one
+                if (playbackState.repeatMode == RepeatMode.ONE) {
+                    Text(
+                        text = "1",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .offset(x = 5.dp, y = 3.dp)
+                    )
+                }
+            }
         }
     }
 }

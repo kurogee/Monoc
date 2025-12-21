@@ -12,11 +12,6 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- Spotify App Remote SDK requires queries for Android 11+ -->
-    <queries>
-        <package android:name="com.spotify.music" />
-    </queries>
-
     <application
         android:name=".MonocApplication"
         android:allowBackup="true"
