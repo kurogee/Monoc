@@ -32,6 +32,13 @@ jobs:
       run: chmod +x gradlew
       working-directory: ./MonocMusicPlayer
 
+    - name: Download Spotify App Remote SDK
+      run: |
+        mkdir -p app/libs
+        curl -L -o app/libs/spotify-app-remote-release-0.8.0.aar \
+          "https://github.com/spotify/android-sdk/releases/download/v0.8.0/spotify-app-remote-release-0.8.0.aar"
+      working-directory: ./MonocMusicPlayer
+
     - name: Generate Gradle Wrapper
       run: gradle wrapper --gradle-version 8.2
       working-directory: ./MonocMusicPlayer
