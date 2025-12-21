@@ -40,6 +40,12 @@ jobs:
       run: ./gradlew assembleDebug --no-daemon
       working-directory: ./MonocMusicPlayer
 
+    - name: Show Debug Keystore SHA1 (for Spotify)
+      run: |
+        echo "=== Debug Keystore SHA1 Fingerprint ==="
+        keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android 2>/dev/null | grep -A1 "SHA1:"
+        echo "========================================"
+
     - name: Build Release APK
       run: ./gradlew assembleRelease --no-daemon
       working-directory: ./MonocMusicPlayer
