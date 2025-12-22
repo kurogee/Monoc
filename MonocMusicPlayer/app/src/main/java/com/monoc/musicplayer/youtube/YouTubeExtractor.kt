@@ -168,54 +168,90 @@ class YouTubeExtractor {
         
         try {
             val url = "https://www.youtube.com/watch?v=$videoId"
+            Log.d(TAG, "Fetching stream info for: $url")
             val streamInfo = StreamInfo.getInfo(service, url)
             
-            Log.d(TAG, "Getting media details for: $videoId")
-            Log.d(TAG, "Audio streams: ${streamInfo.audioStreams.size}, Video streams: ${streamInfo.videoStreams.size}")
+            Log.d(TAG, "=== Stream Info for $videoId ===")
+            Log.d(TAG, "Title: ${streamInfo.name}")
+            Log.d(TAG, "Audio streams: ${streamInfo.audioStreams.size}")
+            Log.d(TAG, "Video streams: ${streamInfo.videoStreams.size}")
+            Log.d(TAG, "Video-only streams: ${streamInfo.videoOnlyStreams.size}")
             
             // 全ストリームの詳細をログ出力
             streamInfo.audioStreams.forEachIndexed { index, stream ->
-                Log.d(TAG, "Audio[$index]: bitrate=${stream.averageBitrate}, format=${stream.format}, codec=${stream.codec}")
+                Log.d(TAG, "Audio[$index]: bitrate=${stream.averageBitrate}, format=${stream.format?.name}, mimeType=${stream.format?.mimeType}, url=${stream.content?.take(100)}")
             }
             streamInfo.videoStreams.forEachIndexed { index, stream ->
-                Log.d(TAG, "Video[$index]: resolution=${stream.resolution}, format=${stream.format}")
+                Log.d(TAG, "Video[$index]: resolution=${stream.resolution}, format=${stream.format?.name}, isVideoOnly=${stream.isVideoOnly}")
             }
             
-            // 動画付きストリーム (videoOnlyStreams) も確認
-            val videoOnlyStreams = streamInfo.videoOnlyStreams
-            Log.d(TAG, "Video-only streams: ${videoOnlyStreams.size}")
-            
-            // 音声ストリームを優先
             var streamUrl: String? = null
             var isAudioOnly = true
             
-            // 1. audioStreamsから取得を試みる
+            // 1. 音声ストリームを優先（あれば）
             val audioStream = streamInfo.audioStreams
+                .filter { it.content != null && it.content.isNotEmpty() }
                 .sortedByDescending { it.averageBitrate }
                 .firstOrNull()
             
-            if (audioStream != null) {
+            if (audioStream != null && !audioStream.content.isNullOrEmpty()) {
                 streamUrl = audioStream.content
-                Log.d(TAG, "Using audio stream: bitrate=${audioStream.averageBitrate}")
+                Log.d(TAG, "Selected audio stream: bitrate=${audioStream.averageBitrate}, format=${audioStream.format?.name}")
             }
             
-            // 2. 音声がない場合は動画ストリーム(音声付き)を使用
+            // 2. 音声がない場合は動画ストリーム（音声付き）を使用
             if (streamUrl == null) {
                 val videoStream = streamInfo.videoStreams
+                    .filter { !it.isVideoOnly && it.content != null && it.content.isNotEmpty() }
                     .sortedByDescending { it.resolution?.replace("p", "")?.toIntOrNull() ?: 0 }
                     .firstOrNull()
                 
-                if (videoStream != null) {
+                if (videoStream != null && !videoStream.content.isNullOrEmpty()) {
                     streamUrl = videoStream.content
                     isAudioOnly = false
-                    Log.d(TAG, "Using video stream: ${videoStream.resolution}")
+                    Log.d(TAG, "Selected video stream (with audio): ${videoStream.resolution}")
+                }
+            }
+            
+            // 3. それでもない場合は動画のみのストリームでも試す（音声なしかもしれないが）
+            if (streamUrl == null) {
+                val anyVideoStream = streamInfo.videoStreams
+                    .filter { it.content != null && it.content.isNotEmpty() }
+                    .sortedByDescending { it.resolution?.replace("p", "")?.toIntOrNull() ?: 0 }
+                    .firstOrNull()
+                
+                if (anyVideoStream != null && !anyVideoStream.content.isNullOrEmpty()) {
+                    streamUrl = anyVideoStream.content
+                    isAudioOnly = false
+                    Log.d(TAG, "Selected any video stream: ${anyVideoStream.resolution}")
                 }
             }
             
             if (streamUrl == null) {
                 Log.e(TAG, "No playable streams found for $videoId")
+                Log.e(TAG, "All audio streams content null check:")
+                streamInfo.audioStreams.forEach { 
+                    Log.e(TAG, "  content isNull=${it.content == null}, isEmpty=${it.content?.isEmpty()}")
+                }
                 return@withContext null
             }
+            
+            Log.d(TAG, "Final stream URL (first 100 chars): ${streamUrl.take(100)}")
+            
+            YouTubeMedia(
+                id = videoId,
+                title = streamInfo.name,
+                artist = streamInfo.uploaderName,
+                duration = streamInfo.duration * 1000,
+                thumbnailUrl = streamInfo.thumbnails.firstOrNull()?.url,
+                streamUrl = streamUrl,
+                isAudioOnly = isAudioOnly
+            )
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to get media details for $videoId", e)
+            null
+        }
+    }
             
             YouTubeMedia(
                 id = videoId,
