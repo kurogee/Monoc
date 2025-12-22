@@ -36,7 +36,8 @@ data class YouTubeMedia(
             uri = Uri.parse(url),
             albumArtUri = thumbnailUrl?.let { Uri.parse(it) },
             dateAdded = System.currentTimeMillis() / 1000,
-            trackNumber = 0
+            trackNumber = 0,
+            youtubeVideoId = id  // YouTube動画IDを保持
         )
     }
 }

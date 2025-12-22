@@ -61,10 +61,16 @@ class MusicViewModel(
     // YouTube Favorites
     val youtubeFavorites: StateFlow<List<YouTubeFavorite>> = database.youtubeDao()
         .getAllFavorites()
+        .onEach { favorites ->
+            android.util.Log.d("MusicViewModel", "YouTube favorites updated: ${favorites.size} items")
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     
     val youtubeFavoriteIds: StateFlow<List<String>> = database.youtubeDao()
         .getFavoriteVideoIds()
+        .onEach { ids ->
+            android.util.Log.d("MusicViewModel", "YouTube favorite IDs updated: ${ids.size} items - $ids")
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     
     // Equalizer
@@ -514,8 +520,10 @@ class MusicViewModel(
     
     // YouTube お気に入り機能
     fun toggleYouTubeFavorite(media: YouTubeMedia) {
+        android.util.Log.d("MusicViewModel", "toggleYouTubeFavorite called: videoId=${media.id}, title=${media.title}")
         viewModelScope.launch {
             try {
+                android.util.Log.d("MusicViewModel", "Creating YouTubeFavorite entity...")
                 val favorite = YouTubeFavorite(
                     videoId = media.id,
                     title = media.title,
@@ -525,10 +533,44 @@ class MusicViewModel(
                     isAudioOnly = media.isAudioOnly,
                     addedAt = System.currentTimeMillis()
                 )
+                android.util.Log.d("MusicViewModel", "Calling youtubeDao().toggleFavorite()...")
                 val isNowFavorite = database.youtubeDao().toggleFavorite(favorite)
-                android.util.Log.d("MusicViewModel", "YouTube favorite toggled: ${media.id}, isNowFavorite: $isNowFavorite")
+                android.util.Log.d("MusicViewModel", "YouTube favorite toggled SUCCESS: ${media.id}, isNowFavorite: $isNowFavorite")
+                
+                // 現在のお気に入りリストをログ出力
+                val currentIds = database.youtubeDao().getFavoriteVideoIds()
+                android.util.Log.d("MusicViewModel", "Current favorite count after toggle: observing flow")
             } catch (e: Exception) {
-                android.util.Log.e("MusicViewModel", "Failed to toggle YouTube favorite", e)
+                android.util.Log.e("MusicViewModel", "Failed to toggle YouTube favorite: ${e.message}", e)
+                e.printStackTrace()
+            }
+        }
+    }
+    
+    // 再生画面からYouTubeお気に入りをトグル（videoIdから直接）
+    fun toggleYouTubeFavoriteById(
+        videoId: String,
+        title: String,
+        artist: String,
+        duration: Long,
+        thumbnailUrl: String?
+    ) {
+        android.util.Log.d("MusicViewModel", "toggleYouTubeFavoriteById called: videoId=$videoId")
+        viewModelScope.launch {
+            try {
+                val favorite = YouTubeFavorite(
+                    videoId = videoId,
+                    title = title,
+                    artist = artist,
+                    duration = duration,
+                    thumbnailUrl = thumbnailUrl,
+                    isAudioOnly = true,
+                    addedAt = System.currentTimeMillis()
+                )
+                val isNowFavorite = database.youtubeDao().toggleFavorite(favorite)
+                android.util.Log.d("MusicViewModel", "YouTube favorite toggled by ID SUCCESS: $videoId, isNowFavorite: $isNowFavorite")
+            } catch (e: Exception) {
+                android.util.Log.e("MusicViewModel", "Failed to toggle YouTube favorite by ID: ${e.message}", e)
             }
         }
     }
@@ -539,9 +581,13 @@ class MusicViewModel(
     
     // YouTubeコンテンツをプレイリストに追加
     fun addYouTubeToPlaylist(media: YouTubeMedia, playlistId: Long) {
+        android.util.Log.d("MusicViewModel", "addYouTubeToPlaylist called: videoId=${media.id}, playlistId=$playlistId")
         viewModelScope.launch {
             try {
+                android.util.Log.d("MusicViewModel", "Getting max order index...")
                 val maxOrder = database.youtubeDao().getMaxOrderIndex(playlistId) ?: -1
+                android.util.Log.d("MusicViewModel", "Max order index: $maxOrder")
+                
                 val playlistSong = YouTubePlaylistSong(
                     playlistId = playlistId,
                     videoId = media.id,
@@ -553,8 +599,9 @@ class MusicViewModel(
                     addedAt = System.currentTimeMillis(),
                     orderIndex = maxOrder + 1
                 )
+                android.util.Log.d("MusicViewModel", "Calling youtubeDao().addToPlaylist()...")
                 database.youtubeDao().addToPlaylist(playlistSong)
-                android.util.Log.d("MusicViewModel", "Added YouTube to playlist: ${media.id} -> playlist $playlistId")
+                android.util.Log.d("MusicViewModel", "Added YouTube to playlist SUCCESS: ${media.id} -> playlist $playlistId")
             } catch (e: Exception) {
                 android.util.Log.e("MusicViewModel", "Failed to add YouTube to playlist", e)
             }

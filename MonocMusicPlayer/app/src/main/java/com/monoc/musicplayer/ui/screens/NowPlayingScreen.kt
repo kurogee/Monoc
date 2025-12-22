@@ -35,9 +35,20 @@ fun NowPlayingScreen(
 ) {
     val playbackState by viewModel.playbackState.collectAsState()
     val currentSong = playbackState.currentSong
-    val isFavorite by remember(currentSong?.id) {
+    val youtubeFavoriteIds by viewModel.youtubeFavoriteIds.collectAsState()
+    
+    // ローカル曲のお気に入り状態
+    val isLocalFavorite by remember(currentSong?.id) {
         currentSong?.let { viewModel.isFavorite(it.id) } ?: kotlinx.coroutines.flow.flowOf(false)
     }.collectAsState(initial = false)
+    
+    // YouTubeコンテンツの場合のお気に入り状態
+    val isYouTubeFavorite = currentSong?.youtubeVideoId?.let { videoId ->
+        youtubeFavoriteIds.contains(videoId)
+    } ?: false
+    
+    // 実際のお気に入り状態（ローカルまたはYouTube）
+    val isFavorite = if (currentSong?.isYouTube == true) isYouTubeFavorite else isLocalFavorite
     
     var showSeekIndicator by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -220,7 +231,21 @@ fun NowPlayingScreen(
                     }
                     
                     IconButton(
-                        onClick = { currentSong.id.let { viewModel.toggleFavorite(it) } }
+                        onClick = { 
+                            if (currentSong.isYouTube && currentSong.youtubeVideoId != null) {
+                                // YouTubeコンテンツの場合
+                                viewModel.toggleYouTubeFavoriteById(
+                                    videoId = currentSong.youtubeVideoId!!,
+                                    title = currentSong.title,
+                                    artist = currentSong.artist,
+                                    duration = currentSong.duration,
+                                    thumbnailUrl = currentSong.albumArtUri?.toString()
+                                )
+                            } else {
+                                // ローカル曲の場合
+                                viewModel.toggleFavorite(currentSong.id)
+                            }
+                        }
                     ) {
                         Icon(
                             painter = painterResource(

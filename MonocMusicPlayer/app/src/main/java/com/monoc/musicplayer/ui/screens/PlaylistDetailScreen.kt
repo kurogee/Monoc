@@ -20,6 +20,7 @@ import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import com.monoc.musicplayer.R
 import com.monoc.musicplayer.data.model.Song
+import com.monoc.musicplayer.data.model.YouTubePlaylistSong
 import com.monoc.musicplayer.ui.viewmodel.MusicViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -31,11 +32,15 @@ fun PlaylistDetailScreen(
 ) {
     val playlist by viewModel.getPlaylist(playlistId).collectAsState(initial = null)
     val songs by viewModel.getPlaylistSongs(playlistId).collectAsState(initial = emptyList())
+    val youtubeSongs by viewModel.getYouTubePlaylistSongs(playlistId).collectAsState(initial = emptyList())
     val allSongs by viewModel.songs.collectAsState()
     val playbackState by viewModel.playbackState.collectAsState()
     val favoriteSongIds by viewModel.favoriteSongIds.collectAsState()
     
     var showAddSongsDialog by remember { mutableStateOf(false) }
+    
+    val totalCount = songs.size + youtubeSongs.size
+    val isEmpty = totalCount == 0
     
     Column(
         modifier = Modifier
@@ -82,7 +87,7 @@ fun PlaylistDetailScreen(
             )
         )
         
-        if (songs.isEmpty()) {
+        if (isEmpty) {
             Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
@@ -114,20 +119,53 @@ fun PlaylistDetailScreen(
             ) {
                 item {
                     Text(
-                        text = "${songs.size}曲",
+                        text = "${totalCount}曲",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                     )
                 }
                 
-                items(songs) { song ->
-                    PlaylistSongItem(
-                        song = song,
-                        isPlaying = playbackState.currentSong?.id == song.id,
-                        onClick = { viewModel.playSong(song, songs) },
-                        onRemove = { viewModel.removeFromPlaylist(playlistId, song.id) }
-                    )
+                // ローカル曲
+                if (songs.isNotEmpty()) {
+                    item {
+                        Text(
+                            text = "ローカル曲",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                        )
+                    }
+                    
+                    items(songs, key = { "local_${it.id}" }) { song ->
+                        PlaylistSongItem(
+                            song = song,
+                            isPlaying = playbackState.currentSong?.id == song.id,
+                            onClick = { viewModel.playSong(song, songs) },
+                            onRemove = { viewModel.removeFromPlaylist(playlistId, song.id) }
+                        )
+                    }
+                }
+                
+                // YouTube曲
+                if (youtubeSongs.isNotEmpty()) {
+                    item {
+                        Text(
+                            text = "YouTube",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                        )
+                    }
+                    
+                    items(youtubeSongs, key = { "yt_${it.videoId}" }) { ytSong ->
+                        YouTubePlaylistSongItem(
+                            song = ytSong,
+                            isPlaying = playbackState.currentSong?.id == ytSong.videoId.hashCode().toLong(),
+                            onClick = { viewModel.playYouTubeMedia(ytSong.toYouTubeMedia()) },
+                            onRemove = { viewModel.removeYouTubeFromPlaylist(ytSong.videoId, playlistId) }
+                        )
+                    }
                 }
             }
         }
@@ -161,6 +199,121 @@ fun PlaylistSongItem(
         onMoreClick = onRemove,
         moreIcon = R.drawable.ic_trash
     )
+}
+
+@Composable
+fun YouTubePlaylistSongItem(
+    song: YouTubePlaylistSong,
+    isPlaying: Boolean,
+    onClick: () -> Unit,
+    onRemove: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .background(
+                if (isPlaying) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
+                else MaterialTheme.colorScheme.background
+            )
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // Thumbnail
+        Box(
+            modifier = Modifier
+                .size(56.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center
+        ) {
+            if (song.thumbnailUrl != null) {
+                AsyncImage(
+                    model = song.thumbnailUrl,
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+            } else {
+                Icon(
+                    painter = painterResource(R.drawable.ic_youtube),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
+            
+            // YouTubeバッジ
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(2.dp)
+                    .size(16.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(MaterialTheme.colorScheme.error)
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_youtube),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onError,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(2.dp)
+                )
+            }
+        }
+        
+        Spacer(modifier = Modifier.width(12.dp))
+        
+        // Info
+        Column(
+            modifier = Modifier.weight(1f)
+        ) {
+            Text(
+                text = song.title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (isPlaying) MaterialTheme.colorScheme.primary 
+                        else MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            
+            Text(
+                text = song.artist,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        
+        // Duration
+        Text(
+            text = formatYouTubeDuration(song.duration),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        
+        // Remove button
+        IconButton(onClick = onRemove) {
+            Icon(
+                painter = painterResource(R.drawable.ic_trash),
+                contentDescription = "削除",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+private fun formatYouTubeDuration(durationMs: Long): String {
+    val seconds = (durationMs / 1000) % 60
+    val minutes = (durationMs / 1000 / 60) % 60
+    val hours = durationMs / 1000 / 60 / 60
+    return if (hours > 0) {
+        String.format("%d:%02d:%02d", hours, minutes, seconds)
+    } else {
+        String.format("%d:%02d", minutes, seconds)
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

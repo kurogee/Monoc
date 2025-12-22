@@ -228,12 +228,19 @@ fun YouTubeScreen(viewModel: MusicViewModel) {
                 
                 items(youtubeSearchResults, key = { it.id }) { media ->
                     val isFavorite = youtubeFavoriteIds.contains(media.id)
+                    android.util.Log.d("YouTubeScreen", "Rendering media: ${media.id}, isFavorite: $isFavorite, favoriteIds: $youtubeFavoriteIds")
                     YouTubeMediaItem(
                         media = media,
                         isPlaying = playbackState.currentSong?.id == media.id.hashCode().toLong(),
                         isFavorite = isFavorite,
-                        onFavoriteClick = { viewModel.toggleYouTubeFavorite(media) },
-                        onAddToPlaylistClick = { showPlaylistDialog = media },
+                        onFavoriteClick = { 
+                            android.util.Log.d("YouTubeScreen", "Favorite button clicked for: ${media.id}")
+                            viewModel.toggleYouTubeFavorite(media) 
+                        },
+                        onAddToPlaylistClick = { 
+                            android.util.Log.d("YouTubeScreen", "Add to playlist clicked for: ${media.id}")
+                            showPlaylistDialog = media 
+                        },
                         onClick = { viewModel.playYouTubeMedia(media) }
                     )
                 }
