@@ -14,7 +14,6 @@ import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.extractor.downloader.Response
 import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 import org.schabi.newpipe.extractor.services.youtube.YoutubeService
-import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import java.util.concurrent.TimeUnit
@@ -88,12 +87,9 @@ class YouTubeExtractor {
         
         try {
             Log.d(TAG, "Searching music for: $query")
-            // YouTube Musicのフィルターを使用
-            val searchExtractor = service.getSearchExtractor(
-                query,
-                listOf(YoutubeSearchQueryHandlerFactory.MUSIC_SONGS),
-                ""
-            )
+            
+            // 通常検索を使用（MUSIC_SONGSフィルターは不安定なため）
+            val searchExtractor = service.getSearchExtractor(query)
             searchExtractor.fetchPage()
             
             val items = searchExtractor.initialPage.items
@@ -112,9 +108,8 @@ class YouTubeExtractor {
             Log.d(TAG, "Music search found ${items.size} items")
             YouTubeSearchResult(items = items)
         } catch (e: Exception) {
-            Log.e(TAG, "Music search failed, falling back to regular search", e)
-            // フォールバック：通常検索
-            search(query)
+            Log.e(TAG, "Music search failed", e)
+            YouTubeSearchResult(items = emptyList(), error = "検索エラー: ${e.message}")
         }
     }
     
