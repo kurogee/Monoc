@@ -40,6 +40,25 @@ data class YouTubeMedia(
             youtubeVideoId = id  // YouTube動画IDを保持
         )
     }
+    
+    /**
+     * キュー用のプレースホルダーSongを作成（ストリームURLなし）
+     * 再生時に実際のストリームURLを取得する
+     */
+    fun toSongPlaceholder(): Song {
+        return Song(
+            id = id.hashCode().toLong(),
+            title = title,
+            artist = artist,
+            album = "YouTube",
+            duration = duration,
+            uri = Uri.parse("youtube://$id"),  // プレースホルダーURI
+            albumArtUri = thumbnailUrl?.let { Uri.parse(it) },
+            dateAdded = System.currentTimeMillis() / 1000,
+            trackNumber = 0,
+            youtubeVideoId = id
+        )
+    }
 }
 
 /**

@@ -43,9 +43,17 @@ fun FavoritesScreen(viewModel: MusicViewModel) {
                 )
             },
             actions = {
-                if (favoriteSongs.isNotEmpty()) {
+                // ローカル曲またはYouTubeお気に入りがあれば再生ボタンを表示
+                if (favoriteSongs.isNotEmpty() || youtubeFavorites.isNotEmpty()) {
                     IconButton(
-                        onClick = { viewModel.playSong(favoriteSongs.first(), favoriteSongs) }
+                        onClick = { 
+                            if (favoriteSongs.isNotEmpty()) {
+                                viewModel.playSong(favoriteSongs.first(), favoriteSongs)
+                            } else if (youtubeFavorites.isNotEmpty()) {
+                                val mediaList = youtubeFavorites.map { it.toYouTubeMedia() }
+                                viewModel.playYouTubeMedia(mediaList.first(), mediaList)
+                            }
+                        }
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_play),
@@ -133,11 +141,12 @@ fun FavoritesScreen(viewModel: MusicViewModel) {
                         )
                     }
                     
+                    val youtubeFavoriteMediaList = youtubeFavorites.map { it.toYouTubeMedia() }
                     items(youtubeFavorites, key = { "yt_${it.videoId}" }) { ytFavorite ->
                         YouTubeFavoriteItem(
                             favorite = ytFavorite,
                             isPlaying = playbackState.currentSong?.id == ytFavorite.videoId.hashCode().toLong(),
-                            onClick = { viewModel.playYouTubeMedia(ytFavorite.toYouTubeMedia()) },
+                            onClick = { viewModel.playYouTubeMedia(ytFavorite.toYouTubeMedia(), youtubeFavoriteMediaList) },
                             onRemove = { viewModel.toggleYouTubeFavorite(ytFavorite.toYouTubeMedia()) }
                         )
                     }

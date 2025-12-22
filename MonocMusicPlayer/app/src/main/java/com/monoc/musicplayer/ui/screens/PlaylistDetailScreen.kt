@@ -70,9 +70,17 @@ fun PlaylistDetailScreen(
                     )
                 }
                 
-                if (songs.isNotEmpty()) {
+                // ローカル曲またはYouTube曲があれば再生ボタンを表示
+                if (songs.isNotEmpty() || youtubeSongs.isNotEmpty()) {
                     IconButton(
-                        onClick = { viewModel.playSong(songs.first(), songs) }
+                        onClick = { 
+                            // ローカル曲があればローカル曲から再生、なければYouTube曲から再生
+                            if (songs.isNotEmpty()) {
+                                viewModel.playSong(songs.first(), songs)
+                            } else if (youtubeSongs.isNotEmpty()) {
+                                viewModel.playYouTubePlaylistSong(youtubeSongs.first(), youtubeSongs)
+                            }
+                        }
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_play),
@@ -162,7 +170,7 @@ fun PlaylistDetailScreen(
                         YouTubePlaylistSongItem(
                             song = ytSong,
                             isPlaying = playbackState.currentSong?.id == ytSong.videoId.hashCode().toLong(),
-                            onClick = { viewModel.playYouTubeMedia(ytSong.toYouTubeMedia()) },
+                            onClick = { viewModel.playYouTubePlaylistSong(ytSong, youtubeSongs) },
                             onRemove = { viewModel.removeYouTubeFromPlaylist(ytSong.videoId, playlistId) }
                         )
                     }

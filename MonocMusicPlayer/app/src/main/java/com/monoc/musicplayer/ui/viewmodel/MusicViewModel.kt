@@ -475,7 +475,7 @@ class MusicViewModel(
         }
     }
     
-    fun playYouTubeMedia(media: YouTubeMedia) {
+    fun playYouTubeMedia(media: YouTubeMedia, queue: List<YouTubeMedia>? = null) {
         viewModelScope.launch {
             _isYouTubeLoading.value = true
             _youtubeError.value = null
@@ -490,17 +490,22 @@ class MusicViewModel(
                 
                 val song = mediaWithStream?.toSong()
                 if (song != null) {
-                    // 現在のYouTube検索結果をキューとして設定
-                    val queue = _youtubeSearchResults.value
-                        .mapNotNull { 
-                            if (it.id == media.id) {
-                                song // 現在の曲は取得済みのストリームURLを使用
+                    // キューが指定されている場合はそれを使用
+                    val playQueue = if (queue != null && queue.isNotEmpty()) {
+                        // キュー内の曲をSongに変換（現在の曲以外はストリームURL未取得のまま）
+                        queue.map { queueMedia ->
+                            if (queueMedia.id == media.id) {
+                                song
                             } else {
-                                null // 他の曲は再生時に取得
+                                // 他の曲は仮のSongオブジェクトを作成（再生時にストリーム取得）
+                                queueMedia.toSongPlaceholder()
                             }
                         }
+                    } else {
+                        listOf(song)
+                    }
                     
-                    playerController.playSong(song, listOf(song))
+                    playerController.playSong(song, playQueue)
                 } else {
                     _youtubeError.value = "音声ストリームを取得できませんでした"
                 }
@@ -511,6 +516,13 @@ class MusicViewModel(
                 _isYouTubeLoading.value = false
             }
         }
+    }
+    
+    // YouTubeプレイリストソングから再生（キュー付き）
+    fun playYouTubePlaylistSong(song: YouTubePlaylistSong, queue: List<YouTubePlaylistSong>) {
+        val media = song.toYouTubeMedia()
+        val mediaQueue = queue.map { it.toYouTubeMedia() }
+        playYouTubeMedia(media, mediaQueue)
     }
     
     fun clearYouTubeSearch() {
