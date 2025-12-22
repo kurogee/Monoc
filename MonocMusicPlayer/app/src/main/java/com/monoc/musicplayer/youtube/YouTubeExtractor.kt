@@ -1,11 +1,13 @@
 package com.monoc.musicplayer.youtube
 
+import android.util.Log
 import com.monoc.musicplayer.data.model.YouTubeMedia
 import com.monoc.musicplayer.data.model.YouTubeSearchResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.downloader.Downloader
@@ -13,8 +15,8 @@ import org.schabi.newpipe.extractor.downloader.Response
 import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 import org.schabi.newpipe.extractor.services.youtube.YoutubeService
 import org.schabi.newpipe.extractor.services.youtube.linkHandler.YoutubeSearchQueryHandlerFactory
-import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.StreamInfo
+import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import java.util.concurrent.TimeUnit
 
 /**
@@ -22,24 +24,41 @@ import java.util.concurrent.TimeUnit
  */
 class YouTubeExtractor {
     
-    private val youtubeService: YoutubeService
+    private var youtubeService: YoutubeService? = null
+    private var initError: String? = null
     
     init {
-        // NewPipe Extractorの初期化
-        NewPipe.init(OkHttpDownloader())
-        youtubeService = ServiceList.YouTube
+        try {
+            // NewPipe Extractorの初期化
+            NewPipe.init(OkHttpDownloader())
+            youtubeService = ServiceList.YouTube
+            Log.d(TAG, "NewPipe Extractor initialized successfully")
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to initialize NewPipe Extractor", e)
+            initError = e.message
+        }
     }
     
     /**
      * YouTube検索
      */
     suspend fun search(query: String, pageToken: String? = null): YouTubeSearchResult = withContext(Dispatchers.IO) {
+        val service = youtubeService
+        if (service == null) {
+            Log.e(TAG, "YouTube service not initialized: $initError")
+            return@withContext YouTubeSearchResult(items = emptyList(), error = "初期化エラー: $initError")
+        }
+        
         try {
-            val searchExtractor = youtubeService.getSearchExtractor(query)
+            Log.d(TAG, "Searching for: $query")
+            val searchExtractor = service.getSearchExtractor(query)
             searchExtractor.fetchPage()
             
-            val items = searchExtractor.initialPage.items
-                .filterIsInstance<org.schabi.newpipe.extractor.stream.StreamInfoItem>()
+            val page = searchExtractor.initialPage
+            Log.d(TAG, "Got ${page.items.size} items")
+            
+            val items = page.items
+                .filterIsInstance<StreamInfoItem>()
                 .map { item ->
                     YouTubeMedia(
                         id = extractVideoId(item.url),
@@ -50,10 +69,11 @@ class YouTubeExtractor {
                     )
                 }
             
+            Log.d(TAG, "Filtered to ${items.size} stream items")
             YouTubeSearchResult(items = items)
         } catch (e: Exception) {
-            e.printStackTrace()
-            YouTubeSearchResult(items = emptyList())
+            Log.e(TAG, "Search failed", e)
+            YouTubeSearchResult(items = emptyList(), error = "検索エラー: ${e.message}")
         }
     }
     
@@ -61,9 +81,15 @@ class YouTubeExtractor {
      * YouTube Music検索（音楽に特化）
      */
     suspend fun searchMusic(query: String): YouTubeSearchResult = withContext(Dispatchers.IO) {
+        val service = youtubeService
+        if (service == null) {
+            return@withContext YouTubeSearchResult(items = emptyList(), error = "初期化エラー: $initError")
+        }
+        
         try {
+            Log.d(TAG, "Searching music for: $query")
             // YouTube Musicのフィルターを使用
-            val searchExtractor = youtubeService.getSearchExtractor(
+            val searchExtractor = service.getSearchExtractor(
                 query,
                 listOf(YoutubeSearchQueryHandlerFactory.MUSIC_SONGS),
                 ""
@@ -71,7 +97,7 @@ class YouTubeExtractor {
             searchExtractor.fetchPage()
             
             val items = searchExtractor.initialPage.items
-                .filterIsInstance<org.schabi.newpipe.extractor.stream.StreamInfoItem>()
+                .filterIsInstance<StreamInfoItem>()
                 .map { item ->
                     YouTubeMedia(
                         id = extractVideoId(item.url),
@@ -83,9 +109,10 @@ class YouTubeExtractor {
                     )
                 }
             
+            Log.d(TAG, "Music search found ${items.size} items")
             YouTubeSearchResult(items = items)
         } catch (e: Exception) {
-            e.printStackTrace()
+            Log.e(TAG, "Music search failed, falling back to regular search", e)
             // フォールバック：通常検索
             search(query)
         }
@@ -95,9 +122,11 @@ class YouTubeExtractor {
      * 動画の音声ストリームURLを取得
      */
     suspend fun getAudioStreamUrl(videoId: String): String? = withContext(Dispatchers.IO) {
+        val service = youtubeService ?: return@withContext null
+        
         try {
             val url = "https://www.youtube.com/watch?v=$videoId"
-            val streamInfo = StreamInfo.getInfo(youtubeService, url)
+            val streamInfo = StreamInfo.getInfo(service, url)
             
             // 最高品質の音声ストリームを選択
             val audioStream = streamInfo.audioStreams
@@ -115,9 +144,11 @@ class YouTubeExtractor {
      * 動画の詳細情報と音声ストリームを取得
      */
     suspend fun getMediaDetails(videoId: String): YouTubeMedia? = withContext(Dispatchers.IO) {
+        val service = youtubeService ?: return@withContext null
+        
         try {
             val url = "https://www.youtube.com/watch?v=$videoId"
-            val streamInfo = StreamInfo.getInfo(youtubeService, url)
+            val streamInfo = StreamInfo.getInfo(service, url)
             
             // 最高品質の音声ストリームを選択
             val audioStream = streamInfo.audioStreams
@@ -189,12 +220,26 @@ class OkHttpDownloader : Downloader() {
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)
+        .followRedirects(true)
+        .followSslRedirects(true)
         .build()
     
     override fun execute(request: org.schabi.newpipe.extractor.downloader.Request): Response {
+        val httpMethod = request.httpMethod()
+        val dataToSend = request.dataToSend()
+        
+        // リクエストボディの作成（POSTの場合）
+        val requestBody = if (dataToSend != null && dataToSend.isNotEmpty()) {
+            dataToSend.toRequestBody()
+        } else if (httpMethod == "POST" || httpMethod == "PUT") {
+            ByteArray(0).toRequestBody()
+        } else {
+            null
+        }
+        
         val requestBuilder = Request.Builder()
             .url(request.url())
-            .method(request.httpMethod(), null)
+            .method(httpMethod, requestBody)
         
         // ヘッダーを追加
         request.headers().forEach { (key, values) ->
@@ -203,10 +248,21 @@ class OkHttpDownloader : Downloader() {
             }
         }
         
-        // User-Agentを設定
-        requestBuilder.header("User-Agent", USER_AGENT)
+        // User-Agentを設定（既存のものがなければ）
+        if (!request.headers().containsKey("User-Agent")) {
+            requestBuilder.header("User-Agent", USER_AGENT)
+        }
+        
+        // Accept-Languageを設定
+        if (!request.headers().containsKey("Accept-Language")) {
+            requestBuilder.header("Accept-Language", "en-US,en;q=0.9")
+        }
+        
+        Log.d(TAG, "HTTP Request: $httpMethod ${request.url()}")
         
         val response = client.newCall(requestBuilder.build()).execute()
+        
+        Log.d(TAG, "HTTP Response: ${response.code} ${response.message}")
         
         if (response.code == 429) {
             throw ReCaptchaException("reCaptcha Challenge requested", request.url())
@@ -224,6 +280,9 @@ class OkHttpDownloader : Downloader() {
     }
     
     companion object {
+        private const val TAG = "OkHttpDownloader"
         private const val USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
     }
 }
+
+private const val TAG = "YouTubeExtractor"

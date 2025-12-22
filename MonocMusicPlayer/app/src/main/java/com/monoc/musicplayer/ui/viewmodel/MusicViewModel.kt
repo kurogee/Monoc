@@ -447,7 +447,8 @@ class MusicViewModel(
                     _youtubeSearchResults.value = result.items
                     
                     if (result.items.isEmpty()) {
-                        _youtubeError.value = null // 空の結果はエラーではない
+                        // エラー情報があれば表示
+                        _youtubeError.value = result.error
                     }
                 }
             } catch (e: Exception) {

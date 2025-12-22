@@ -46,7 +46,8 @@ data class YouTubeMedia(
  */
 data class YouTubeSearchResult(
     val items: List<YouTubeMedia>,
-    val nextPageToken: String? = null
+    val nextPageToken: String? = null,
+    val error: String? = null  // エラーメッセージ（デバッグ用）
 )
 
 /**
