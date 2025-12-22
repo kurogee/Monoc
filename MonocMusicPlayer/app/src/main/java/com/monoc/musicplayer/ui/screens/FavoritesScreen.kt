@@ -47,11 +47,11 @@ fun FavoritesScreen(viewModel: MusicViewModel) {
                 if (favoriteSongs.isNotEmpty() || youtubeFavorites.isNotEmpty()) {
                     IconButton(
                         onClick = { 
-                            if (favoriteSongs.isNotEmpty()) {
-                                viewModel.playSong(favoriteSongs.first(), favoriteSongs)
-                            } else if (youtubeFavorites.isNotEmpty()) {
-                                val mediaList = youtubeFavorites.map { it.toYouTubeMedia() }
-                                viewModel.playYouTubeMedia(mediaList.first(), mediaList)
+                            // 統合キューで再生（最初の曲から）
+                            val firstSong = favoriteSongs.firstOrNull() 
+                                ?: youtubeFavorites.firstOrNull()?.toYouTubeMedia()?.toSongPlaceholder()
+                            firstSong?.let { 
+                                viewModel.playMixedFavorites(it, favoriteSongs, youtubeFavorites)
                             }
                         }
                     ) {
@@ -124,7 +124,7 @@ fun FavoritesScreen(viewModel: MusicViewModel) {
                         FavoriteSongItem(
                             song = song,
                             isPlaying = playbackState.currentSong?.id == song.id,
-                            onClick = { viewModel.playSong(song, favoriteSongs) },
+                            onClick = { viewModel.playMixedFavorites(song, favoriteSongs, youtubeFavorites) },
                             onRemove = { viewModel.toggleFavorite(song.id) }
                         )
                     }
@@ -141,12 +141,12 @@ fun FavoritesScreen(viewModel: MusicViewModel) {
                         )
                     }
                     
-                    val youtubeFavoriteMediaList = youtubeFavorites.map { it.toYouTubeMedia() }
                     items(youtubeFavorites, key = { "yt_${it.videoId}" }) { ytFavorite ->
+                        val ytSongAsSong = ytFavorite.toYouTubeMedia().toSongPlaceholder()
                         YouTubeFavoriteItem(
                             favorite = ytFavorite,
                             isPlaying = playbackState.currentSong?.id == ytFavorite.videoId.hashCode().toLong(),
-                            onClick = { viewModel.playYouTubeMedia(ytFavorite.toYouTubeMedia(), youtubeFavoriteMediaList) },
+                            onClick = { viewModel.playMixedFavorites(ytSongAsSong, favoriteSongs, youtubeFavorites) },
                             onRemove = { viewModel.toggleYouTubeFavorite(ytFavorite.toYouTubeMedia()) }
                         )
                     }

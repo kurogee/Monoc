@@ -525,6 +525,70 @@ class MusicViewModel(
         playYouTubeMedia(media, mediaQueue)
     }
     
+    /**
+     * ローカル曲とYouTube曲を統合したキューで再生
+     * @param song 再生する曲（ローカルまたはYouTube）
+     * @param localSongs ローカル曲のリスト
+     * @param youtubeSongs YouTube曲のリスト
+     */
+    fun playMixedQueue(song: Song, localSongs: List<Song>, youtubeSongs: List<YouTubePlaylistSong>) {
+        // YouTube曲をSongに変換してローカル曲と結合
+        val youtubeSongsAsSong = youtubeSongs.map { it.toYouTubeMedia().toSongPlaceholder() }
+        val combinedQueue = localSongs + youtubeSongsAsSong
+        
+        if (song.isYouTube && song.youtubeVideoId != null) {
+            // YouTube曲の場合はストリームを取得して再生
+            playYouTubeMediaWithMixedQueue(song.youtubeVideoId!!, combinedQueue)
+        } else {
+            // ローカル曲の場合は通常再生
+            playerController.playSong(song, combinedQueue)
+        }
+    }
+    
+    /**
+     * お気に入りからローカル曲とYouTube曲を統合して再生
+     */
+    fun playMixedFavorites(song: Song, localSongs: List<Song>, youtubeFavorites: List<YouTubeFavorite>) {
+        val youtubeSongsAsSong = youtubeFavorites.map { it.toYouTubeMedia().toSongPlaceholder() }
+        val combinedQueue = localSongs + youtubeSongsAsSong
+        
+        if (song.isYouTube && song.youtubeVideoId != null) {
+            playYouTubeMediaWithMixedQueue(song.youtubeVideoId!!, combinedQueue)
+        } else {
+            playerController.playSong(song, combinedQueue)
+        }
+    }
+    
+    /**
+     * YouTube曲を混合キューで再生（内部用）
+     */
+    private fun playYouTubeMediaWithMixedQueue(videoId: String, queue: List<Song>) {
+        viewModelScope.launch {
+            _isYouTubeLoading.value = true
+            _youtubeError.value = null
+            
+            try {
+                val mediaWithStream = youtubeExtractor.getMediaDetails(videoId)
+                val song = mediaWithStream?.toSong()
+                
+                if (song != null) {
+                    // キュー内の該当曲を実際のストリームURLを持つものに置き換え
+                    val updatedQueue = queue.map { queueSong ->
+                        if (queueSong.youtubeVideoId == videoId) song else queueSong
+                    }
+                    playerController.playSong(song, updatedQueue)
+                } else {
+                    _youtubeError.value = "音声ストリームを取得できませんでした"
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                _youtubeError.value = "再生中にエラーが発生しました: ${e.message}"
+            } finally {
+                _isYouTubeLoading.value = false
+            }
+        }
+    }
+    
     fun clearYouTubeSearch() {
         _youtubeSearchResults.value = emptyList()
         _youtubeError.value = null

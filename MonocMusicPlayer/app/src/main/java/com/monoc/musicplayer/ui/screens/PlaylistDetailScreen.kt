@@ -74,11 +74,11 @@ fun PlaylistDetailScreen(
                 if (songs.isNotEmpty() || youtubeSongs.isNotEmpty()) {
                     IconButton(
                         onClick = { 
-                            // ローカル曲があればローカル曲から再生、なければYouTube曲から再生
-                            if (songs.isNotEmpty()) {
-                                viewModel.playSong(songs.first(), songs)
-                            } else if (youtubeSongs.isNotEmpty()) {
-                                viewModel.playYouTubePlaylistSong(youtubeSongs.first(), youtubeSongs)
+                            // 統合キューで再生（最初の曲から）
+                            val firstSong = songs.firstOrNull() 
+                                ?: youtubeSongs.firstOrNull()?.toYouTubeMedia()?.toSongPlaceholder()
+                            firstSong?.let { 
+                                viewModel.playMixedQueue(it, songs, youtubeSongs)
                             }
                         }
                     ) {
@@ -149,7 +149,7 @@ fun PlaylistDetailScreen(
                         PlaylistSongItem(
                             song = song,
                             isPlaying = playbackState.currentSong?.id == song.id,
-                            onClick = { viewModel.playSong(song, songs) },
+                            onClick = { viewModel.playMixedQueue(song, songs, youtubeSongs) },
                             onRemove = { viewModel.removeFromPlaylist(playlistId, song.id) }
                         )
                     }
@@ -167,10 +167,11 @@ fun PlaylistDetailScreen(
                     }
                     
                     items(youtubeSongs, key = { "yt_${it.videoId}" }) { ytSong ->
+                        val ytSongAsSong = ytSong.toYouTubeMedia().toSongPlaceholder()
                         YouTubePlaylistSongItem(
                             song = ytSong,
                             isPlaying = playbackState.currentSong?.id == ytSong.videoId.hashCode().toLong(),
-                            onClick = { viewModel.playYouTubePlaylistSong(ytSong, youtubeSongs) },
+                            onClick = { viewModel.playMixedQueue(ytSongAsSong, songs, youtubeSongs) },
                             onRemove = { viewModel.removeYouTubeFromPlaylist(ytSong.videoId, playlistId) }
                         )
                     }
