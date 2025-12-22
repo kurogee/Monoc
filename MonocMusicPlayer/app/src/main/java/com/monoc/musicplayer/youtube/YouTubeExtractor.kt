@@ -252,21 +252,6 @@ class YouTubeExtractor {
             null
         }
     }
-            
-            YouTubeMedia(
-                id = videoId,
-                title = streamInfo.name,
-                artist = streamInfo.uploaderName,
-                duration = streamInfo.duration * 1000,
-                thumbnailUrl = streamInfo.thumbnails.firstOrNull()?.url,
-                streamUrl = streamUrl,
-                isAudioOnly = isAudioOnly
-            )
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to get media details", e)
-            null
-        }
-    }
     
     /**
      * 動画URLからIDを抽出
