@@ -173,27 +173,47 @@ class YouTubeExtractor {
             Log.d(TAG, "Getting media details for: $videoId")
             Log.d(TAG, "Audio streams: ${streamInfo.audioStreams.size}, Video streams: ${streamInfo.videoStreams.size}")
             
-            // 音声ストリームを優先
-            var streamUrl = streamInfo.audioStreams
-                .sortedByDescending { it.averageBitrate }
-                .firstOrNull()
-                ?.content
+            // 全ストリームの詳細をログ出力
+            streamInfo.audioStreams.forEachIndexed { index, stream ->
+                Log.d(TAG, "Audio[$index]: bitrate=${stream.averageBitrate}, format=${stream.format}, codec=${stream.codec}")
+            }
+            streamInfo.videoStreams.forEachIndexed { index, stream ->
+                Log.d(TAG, "Video[$index]: resolution=${stream.resolution}, format=${stream.format}")
+            }
             
+            // 動画付きストリーム (videoOnlyStreams) も確認
+            val videoOnlyStreams = streamInfo.videoOnlyStreams
+            Log.d(TAG, "Video-only streams: ${videoOnlyStreams.size}")
+            
+            // 音声ストリームを優先
+            var streamUrl: String? = null
             var isAudioOnly = true
             
-            // 音声ストリームがない場合は動画ストリームを使用
+            // 1. audioStreamsから取得を試みる
+            val audioStream = streamInfo.audioStreams
+                .sortedByDescending { it.averageBitrate }
+                .firstOrNull()
+            
+            if (audioStream != null) {
+                streamUrl = audioStream.content
+                Log.d(TAG, "Using audio stream: bitrate=${audioStream.averageBitrate}")
+            }
+            
+            // 2. 音声がない場合は動画ストリーム(音声付き)を使用
             if (streamUrl == null) {
                 val videoStream = streamInfo.videoStreams
                     .sortedByDescending { it.resolution?.replace("p", "")?.toIntOrNull() ?: 0 }
                     .firstOrNull()
                 
-                streamUrl = videoStream?.content
-                isAudioOnly = false
-                Log.d(TAG, "Using video stream: ${videoStream?.resolution}")
+                if (videoStream != null) {
+                    streamUrl = videoStream.content
+                    isAudioOnly = false
+                    Log.d(TAG, "Using video stream: ${videoStream.resolution}")
+                }
             }
             
             if (streamUrl == null) {
-                Log.e(TAG, "No playable streams found")
+                Log.e(TAG, "No playable streams found for $videoId")
                 return@withContext null
             }
             

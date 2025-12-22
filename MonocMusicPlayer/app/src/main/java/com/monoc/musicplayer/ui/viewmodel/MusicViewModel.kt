@@ -61,11 +61,11 @@ class MusicViewModel(
     // YouTube Favorites
     val youtubeFavorites: StateFlow<List<YouTubeFavorite>> = database.youtubeDao()
         .getAllFavorites()
-        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     
     val youtubeFavoriteIds: StateFlow<List<String>> = database.youtubeDao()
         .getFavoriteVideoIds()
-        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     
     // Equalizer
     val equalizerState = equalizerManager.state
@@ -515,15 +515,21 @@ class MusicViewModel(
     // YouTube お気に入り機能
     fun toggleYouTubeFavorite(media: YouTubeMedia) {
         viewModelScope.launch {
-            val favorite = YouTubeFavorite(
-                videoId = media.id,
-                title = media.title,
-                artist = media.artist,
-                duration = media.duration,
-                thumbnailUrl = media.thumbnailUrl,
-                isAudioOnly = media.isAudioOnly
-            )
-            database.youtubeDao().toggleFavorite(favorite)
+            try {
+                val favorite = YouTubeFavorite(
+                    videoId = media.id,
+                    title = media.title,
+                    artist = media.artist,
+                    duration = media.duration,
+                    thumbnailUrl = media.thumbnailUrl,
+                    isAudioOnly = media.isAudioOnly,
+                    addedAt = System.currentTimeMillis()
+                )
+                val isNowFavorite = database.youtubeDao().toggleFavorite(favorite)
+                android.util.Log.d("MusicViewModel", "YouTube favorite toggled: ${media.id}, isNowFavorite: $isNowFavorite")
+            } catch (e: Exception) {
+                android.util.Log.e("MusicViewModel", "Failed to toggle YouTube favorite", e)
+            }
         }
     }
     
@@ -534,18 +540,24 @@ class MusicViewModel(
     // YouTubeコンテンツをプレイリストに追加
     fun addYouTubeToPlaylist(media: YouTubeMedia, playlistId: Long) {
         viewModelScope.launch {
-            val maxOrder = database.youtubeDao().getMaxOrderIndex(playlistId) ?: -1
-            val playlistSong = YouTubePlaylistSong(
-                playlistId = playlistId,
-                videoId = media.id,
-                title = media.title,
-                artist = media.artist,
-                duration = media.duration,
-                thumbnailUrl = media.thumbnailUrl,
-                isAudioOnly = media.isAudioOnly,
-                orderIndex = maxOrder + 1
-            )
-            database.youtubeDao().addToPlaylist(playlistSong)
+            try {
+                val maxOrder = database.youtubeDao().getMaxOrderIndex(playlistId) ?: -1
+                val playlistSong = YouTubePlaylistSong(
+                    playlistId = playlistId,
+                    videoId = media.id,
+                    title = media.title,
+                    artist = media.artist,
+                    duration = media.duration,
+                    thumbnailUrl = media.thumbnailUrl,
+                    isAudioOnly = media.isAudioOnly,
+                    addedAt = System.currentTimeMillis(),
+                    orderIndex = maxOrder + 1
+                )
+                database.youtubeDao().addToPlaylist(playlistSong)
+                android.util.Log.d("MusicViewModel", "Added YouTube to playlist: ${media.id} -> playlist $playlistId")
+            } catch (e: Exception) {
+                android.util.Log.e("MusicViewModel", "Failed to add YouTube to playlist", e)
+            }
         }
     }
     
