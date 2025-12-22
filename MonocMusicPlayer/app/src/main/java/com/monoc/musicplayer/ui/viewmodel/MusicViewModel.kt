@@ -58,6 +58,15 @@ class MusicViewModel(
     private val _youtubeError = MutableStateFlow<String?>(null)
     val youtubeError: StateFlow<String?> = _youtubeError.asStateFlow()
     
+    // YouTube Favorites
+    val youtubeFavorites: StateFlow<List<YouTubeFavorite>> = database.youtubeDao()
+        .getAllFavorites()
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+    
+    val youtubeFavoriteIds: StateFlow<List<String>> = database.youtubeDao()
+        .getFavoriteVideoIds()
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+    
     // Equalizer
     val equalizerState = equalizerManager.state
     val equalizerPresets = equalizerManager.presets
@@ -501,6 +510,58 @@ class MusicViewModel(
     fun clearYouTubeSearch() {
         _youtubeSearchResults.value = emptyList()
         _youtubeError.value = null
+    }
+    
+    // YouTube お気に入り機能
+    fun toggleYouTubeFavorite(media: YouTubeMedia) {
+        viewModelScope.launch {
+            val favorite = YouTubeFavorite(
+                videoId = media.id,
+                title = media.title,
+                artist = media.artist,
+                duration = media.duration,
+                thumbnailUrl = media.thumbnailUrl,
+                isAudioOnly = media.isAudioOnly
+            )
+            database.youtubeDao().toggleFavorite(favorite)
+        }
+    }
+    
+    fun isYouTubeFavorite(videoId: String): Flow<Boolean> {
+        return database.youtubeDao().isFavorite(videoId)
+    }
+    
+    // YouTubeコンテンツをプレイリストに追加
+    fun addYouTubeToPlaylist(media: YouTubeMedia, playlistId: Long) {
+        viewModelScope.launch {
+            val maxOrder = database.youtubeDao().getMaxOrderIndex(playlistId) ?: -1
+            val playlistSong = YouTubePlaylistSong(
+                playlistId = playlistId,
+                videoId = media.id,
+                title = media.title,
+                artist = media.artist,
+                duration = media.duration,
+                thumbnailUrl = media.thumbnailUrl,
+                isAudioOnly = media.isAudioOnly,
+                orderIndex = maxOrder + 1
+            )
+            database.youtubeDao().addToPlaylist(playlistSong)
+        }
+    }
+    
+    fun removeYouTubeFromPlaylist(videoId: String, playlistId: Long) {
+        viewModelScope.launch {
+            database.youtubeDao().removeFromPlaylist(playlistId, videoId)
+        }
+    }
+    
+    fun getYouTubePlaylistSongs(playlistId: Long): Flow<List<YouTubePlaylistSong>> {
+        return database.youtubeDao().getYouTubeSongsForPlaylist(playlistId)
+    }
+    
+    // YouTubeお気に入りを再生
+    fun playYouTubeFavorite(favorite: YouTubeFavorite) {
+        playYouTubeMedia(favorite.toYouTubeMedia())
     }
     
     override fun onCleared() {

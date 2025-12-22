@@ -24,6 +24,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.monoc.musicplayer.R
+import com.monoc.musicplayer.data.model.Playlist
 import com.monoc.musicplayer.data.model.YouTubeMedia
 import com.monoc.musicplayer.ui.viewmodel.MusicViewModel
 
@@ -34,10 +35,13 @@ fun YouTubeScreen(viewModel: MusicViewModel) {
     val isYouTubeLoading by viewModel.isYouTubeLoading.collectAsState()
     val youtubeError by viewModel.youtubeError.collectAsState()
     val playbackState by viewModel.playbackState.collectAsState()
+    val youtubeFavoriteIds by viewModel.youtubeFavoriteIds.collectAsState()
+    val playlists by viewModel.playlists.collectAsState()
     
     var query by remember { mutableStateOf("") }
     val focusRequester = remember { FocusRequester() }
     var isSearchingMusic by remember { mutableStateOf(true) } // YouTube Musicモード
+    var showPlaylistDialog by remember { mutableStateOf<YouTubeMedia?>(null) }
     
     LaunchedEffect(Unit) {
         focusRequester.requestFocus()
@@ -226,11 +230,26 @@ fun YouTubeScreen(viewModel: MusicViewModel) {
                     YouTubeMediaItem(
                         media = media,
                         isPlaying = playbackState.currentSong?.id == media.id.hashCode().toLong(),
+                        isFavorite = youtubeFavoriteIds.contains(media.id),
+                        onFavoriteClick = { viewModel.toggleYouTubeFavorite(media) },
+                        onAddToPlaylistClick = { showPlaylistDialog = media },
                         onClick = { viewModel.playYouTubeMedia(media) }
                     )
                 }
             }
         }
+    }
+    
+    // プレイリスト選択ダイアログ
+    showPlaylistDialog?.let { media ->
+        PlaylistSelectionDialog(
+            playlists = playlists,
+            onPlaylistSelected = { playlist ->
+                viewModel.addYouTubeToPlaylist(media, playlist.id)
+                showPlaylistDialog = null
+            },
+            onDismiss = { showPlaylistDialog = null }
+        )
     }
 }
 
@@ -303,6 +322,9 @@ private fun EmptyYouTubeState() {
 fun YouTubeMediaItem(
     media: YouTubeMedia,
     isPlaying: Boolean,
+    isFavorite: Boolean = false,
+    onFavoriteClick: () -> Unit = {},
+    onAddToPlaylistClick: () -> Unit = {},
     onClick: () -> Unit
 ) {
     Row(
@@ -399,7 +421,74 @@ fun YouTubeMediaItem(
         Text(
             text = media.durationFormatted,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(end = 4.dp)
         )
+        
+        // Favorite button
+        IconButton(
+            onClick = onFavoriteClick,
+            modifier = Modifier.size(36.dp)
+        ) {
+            Icon(
+                painter = painterResource(
+                    if (isFavorite) R.drawable.ic_heart_filled else R.drawable.ic_heart
+                ),
+                contentDescription = if (isFavorite) "お気に入りから削除" else "お気に入りに追加",
+                tint = if (isFavorite) MaterialTheme.colorScheme.error 
+                       else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        
+        // Add to playlist button
+        IconButton(
+            onClick = onAddToPlaylistClick,
+            modifier = Modifier.size(36.dp)
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_add_to_playlist),
+                contentDescription = "プレイリストに追加",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
+            )
+        }
     }
+}
+
+@Composable
+private fun PlaylistSelectionDialog(
+    playlists: List<Playlist>,
+    onPlaylistSelected: (Playlist) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("プレイリストに追加") },
+        text = {
+            if (playlists.isEmpty()) {
+                Text("プレイリストがありません。先にプレイリストを作成してください。")
+            } else {
+                LazyColumn {
+                    items(playlists) { playlist ->
+                        ListItem(
+                            headlineContent = { Text(playlist.name) },
+                            leadingContent = {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_playlist),
+                                    contentDescription = null
+                                )
+                            },
+                            modifier = Modifier.clickable { onPlaylistSelected(playlist) }
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("キャンセル")
+            }
+        }
+    )
 }

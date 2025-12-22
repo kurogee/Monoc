@@ -128,14 +128,34 @@ class YouTubeExtractor {
             val url = "https://www.youtube.com/watch?v=$videoId"
             val streamInfo = StreamInfo.getInfo(service, url)
             
-            // 最高品質の音声ストリームを選択
-            val audioStream = streamInfo.audioStreams
-                .filter { it.isUrl }
-                .maxByOrNull { it.averageBitrate }
+            Log.d(TAG, "Audio streams count: ${streamInfo.audioStreams.size}")
+            Log.d(TAG, "Video streams count: ${streamInfo.videoStreams.size}")
             
-            audioStream?.content
+            // 音声ストリームを試す
+            var audioUrl = streamInfo.audioStreams
+                .sortedByDescending { it.averageBitrate }
+                .firstOrNull()
+                ?.content
+            
+            if (audioUrl != null) {
+                Log.d(TAG, "Found audio stream URL")
+                return@withContext audioUrl
+            }
+            
+            // 音声ストリームがない場合は動画ストリームを使用
+            val videoStream = streamInfo.videoStreams
+                .sortedByDescending { it.resolution?.replace("p", "")?.toIntOrNull() ?: 0 }
+                .firstOrNull()
+            
+            if (videoStream != null) {
+                Log.d(TAG, "Using video stream as fallback: ${videoStream.resolution}")
+                return@withContext videoStream.content
+            }
+            
+            Log.e(TAG, "No streams available for video: $videoId")
+            null
         } catch (e: Exception) {
-            e.printStackTrace()
+            Log.e(TAG, "Failed to get audio stream", e)
             null
         }
     }
@@ -150,10 +170,32 @@ class YouTubeExtractor {
             val url = "https://www.youtube.com/watch?v=$videoId"
             val streamInfo = StreamInfo.getInfo(service, url)
             
-            // 最高品質の音声ストリームを選択
-            val audioStream = streamInfo.audioStreams
-                .filter { it.isUrl }
-                .maxByOrNull { it.averageBitrate }
+            Log.d(TAG, "Getting media details for: $videoId")
+            Log.d(TAG, "Audio streams: ${streamInfo.audioStreams.size}, Video streams: ${streamInfo.videoStreams.size}")
+            
+            // 音声ストリームを優先
+            var streamUrl = streamInfo.audioStreams
+                .sortedByDescending { it.averageBitrate }
+                .firstOrNull()
+                ?.content
+            
+            var isAudioOnly = true
+            
+            // 音声ストリームがない場合は動画ストリームを使用
+            if (streamUrl == null) {
+                val videoStream = streamInfo.videoStreams
+                    .sortedByDescending { it.resolution?.replace("p", "")?.toIntOrNull() ?: 0 }
+                    .firstOrNull()
+                
+                streamUrl = videoStream?.content
+                isAudioOnly = false
+                Log.d(TAG, "Using video stream: ${videoStream?.resolution}")
+            }
+            
+            if (streamUrl == null) {
+                Log.e(TAG, "No playable streams found")
+                return@withContext null
+            }
             
             YouTubeMedia(
                 id = videoId,
@@ -161,11 +203,11 @@ class YouTubeExtractor {
                 artist = streamInfo.uploaderName,
                 duration = streamInfo.duration * 1000,
                 thumbnailUrl = streamInfo.thumbnails.firstOrNull()?.url,
-                streamUrl = audioStream?.content,
-                isAudioOnly = true
+                streamUrl = streamUrl,
+                isAudioOnly = isAudioOnly
             )
         } catch (e: Exception) {
-            e.printStackTrace()
+            Log.e(TAG, "Failed to get media details", e)
             null
         }
     }

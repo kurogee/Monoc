@@ -11,6 +11,8 @@ import com.monoc.musicplayer.data.model.MusicAlarm
 import com.monoc.musicplayer.data.model.Playlist
 import com.monoc.musicplayer.data.model.PlaylistSong
 import com.monoc.musicplayer.data.model.RecentlyPlayed
+import com.monoc.musicplayer.data.model.YouTubeFavorite
+import com.monoc.musicplayer.data.model.YouTubePlaylistSong
 
 @Database(
     entities = [
@@ -18,9 +20,11 @@ import com.monoc.musicplayer.data.model.RecentlyPlayed
         PlaylistSong::class,
         FavoriteSong::class,
         RecentlyPlayed::class,
-        MusicAlarm::class
+        MusicAlarm::class,
+        YouTubeFavorite::class,
+        YouTubePlaylistSong::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class MusicDatabase : RoomDatabase() {
@@ -29,6 +33,7 @@ abstract class MusicDatabase : RoomDatabase() {
     abstract fun favoriteDao(): FavoriteDao
     abstract fun recentlyPlayedDao(): RecentlyPlayedDao
     abstract fun musicAlarmDao(): MusicAlarmDao
+    abstract fun youtubeDao(): YouTubeDao
     
     companion object {
         @Volatile
@@ -53,6 +58,39 @@ abstract class MusicDatabase : RoomDatabase() {
             }
         }
         
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // YouTubeお気に入りテーブル
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS youtube_favorites (
+                        videoId TEXT PRIMARY KEY NOT NULL,
+                        title TEXT NOT NULL,
+                        artist TEXT NOT NULL,
+                        duration INTEGER NOT NULL,
+                        thumbnailUrl TEXT,
+                        isAudioOnly INTEGER NOT NULL DEFAULT 1,
+                        addedAt INTEGER NOT NULL DEFAULT 0
+                    )
+                """)
+                
+                // YouTubeプレイリストソングテーブル
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS youtube_playlist_songs (
+                        playlistId INTEGER NOT NULL,
+                        videoId TEXT NOT NULL,
+                        title TEXT NOT NULL,
+                        artist TEXT NOT NULL,
+                        duration INTEGER NOT NULL,
+                        thumbnailUrl TEXT,
+                        isAudioOnly INTEGER NOT NULL DEFAULT 1,
+                        addedAt INTEGER NOT NULL DEFAULT 0,
+                        orderIndex INTEGER NOT NULL DEFAULT 0,
+                        PRIMARY KEY(playlistId, videoId)
+                    )
+                """)
+            }
+        }
+        
         fun getDatabase(context: Context): MusicDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -60,7 +98,7 @@ abstract class MusicDatabase : RoomDatabase() {
                     MusicDatabase::class.java,
                     "monoc_music_database"
                 )
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .fallbackToDestructiveMigration()
                 .build()
                 INSTANCE = instance
