@@ -43,6 +43,9 @@ class MusicPlayerController(private val context: Context) {
     
     private var songList: List<Song> = emptyList()
     
+    // YouTube曲のストリームURL取得コールバック
+    var onYouTubeStreamRequired: ((videoId: String, callback: (streamUrl: String?) -> Unit) -> Unit)? = null
+    
     // Pending restore state (for when restore is called before controller is ready)
     private var pendingRestore: PendingRestoreState? = null
     
@@ -96,6 +99,9 @@ class MusicPlayerController(private val context: Context) {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 updateCurrentSong()
                 updatePlaybackState()
+                
+                // YouTube曲の場合、ストリームURLを取得して更新
+                handleYouTubeStreamIfNeeded()
             }
             
             override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
@@ -112,6 +118,83 @@ class MusicPlayerController(private val context: Context) {
                 _playbackState.value = _playbackState.value.copy(repeatMode = mode)
             }
         })
+    }
+    
+    /**
+     * 現在の曲がYouTubeプレースホルダーの場合、ストリームURLを取得して更新
+     */
+    private fun handleYouTubeStreamIfNeeded() {
+        controller?.let { ctrl ->
+            val currentMediaItem = ctrl.currentMediaItem ?: return
+            val uri = currentMediaItem.localConfiguration?.uri?.toString() ?: return
+            
+            // youtube://videoId 形式のプレースホルダーかチェック
+            if (uri.startsWith("youtube://")) {
+                val videoId = uri.removePrefix("youtube://")
+                android.util.Log.d("MusicPlayerController", "YouTube stream required for: $videoId")
+                
+                // 一時停止して読み込み待ち
+                ctrl.pause()
+                _playbackState.value = _playbackState.value.copy(playerState = PlayerState.BUFFERING)
+                
+                // コールバックでストリームURLを取得
+                onYouTubeStreamRequired?.invoke(videoId) { streamUrl ->
+                    if (streamUrl != null) {
+                        android.util.Log.d("MusicPlayerController", "Got stream URL for $videoId: $streamUrl")
+                        updateYouTubeMediaItem(videoId, streamUrl)
+                    } else {
+                        android.util.Log.e("MusicPlayerController", "Failed to get stream URL for $videoId")
+                        // 次の曲に進むか、エラー状態にする
+                        _playbackState.value = _playbackState.value.copy(playerState = PlayerState.IDLE)
+                    }
+                }
+            }
+        }
+    }
+    
+    /**
+     * YouTubeメディアアイテムを実際のストリームURLで更新して再生
+     */
+    private fun updateYouTubeMediaItem(videoId: String, streamUrl: String) {
+        controller?.let { ctrl ->
+            val currentIndex = ctrl.currentMediaItemIndex
+            val currentSong = songList.getOrNull(currentIndex) ?: return
+            
+            // 曲リストを更新（ストリームURLを持つSongに置き換え）
+            val updatedSong = currentSong.copy(
+                uri = android.net.Uri.parse(streamUrl)
+            )
+            songList = songList.toMutableList().apply {
+                set(currentIndex, updatedSong)
+            }
+            _currentQueue.value = songList
+            
+            // 新しいMediaItemを作成
+            val newMediaItem = MediaItem.Builder()
+                .setUri(streamUrl)
+                .setMediaId(updatedSong.id.toString())
+                .setMediaMetadata(
+                    MediaMetadata.Builder()
+                        .setTitle(updatedSong.title)
+                        .setArtist(updatedSong.artist)
+                        .setAlbumTitle(updatedSong.album)
+                        .setArtworkUri(updatedSong.albumArtUri)
+                        .build()
+                )
+                .build()
+            
+            // 現在の位置のメディアアイテムを置き換え
+            val wasPlaying = ctrl.isPlaying
+            ctrl.removeMediaItem(currentIndex)
+            ctrl.addMediaItem(currentIndex, newMediaItem)
+            ctrl.seekTo(currentIndex, 0)
+            ctrl.prepare()
+            if (wasPlaying || true) { // 常に再生開始
+                ctrl.play()
+            }
+            
+            _playbackState.value = _playbackState.value.copy(currentSong = updatedSong)
+        }
     }
     
     private fun startPositionUpdates() {

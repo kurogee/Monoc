@@ -1,6 +1,7 @@
 package com.monoc.musicplayer.ui.viewmodel
 
 import android.content.Context
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -111,6 +112,26 @@ class MusicViewModel(
     
     init {
         playerController.initialize()
+        
+        // Set up YouTube stream callback for queue playback
+        playerController.onYouTubeStreamRequired = { videoId, callback ->
+            viewModelScope.launch {
+                try {
+                    Log.d("MusicViewModel", "Fetching stream for YouTube video: $videoId")
+                    val media = youtubeExtractor.getMediaDetails(videoId)
+                    if (media != null) {
+                        Log.d("MusicViewModel", "Got stream URL for $videoId: ${media.streamUrl?.take(100)}")
+                        callback(media.streamUrl)
+                    } else {
+                        Log.e("MusicViewModel", "Failed to get stream for $videoId")
+                        callback(null)
+                    }
+                } catch (e: Exception) {
+                    Log.e("MusicViewModel", "Error fetching stream for $videoId", e)
+                    callback(null)
+                }
+            }
+        }
         
         // Initialize equalizer when playback starts
         viewModelScope.launch {
