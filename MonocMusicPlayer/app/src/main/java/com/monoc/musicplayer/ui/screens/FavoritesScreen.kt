@@ -250,7 +250,7 @@ fun YouTubeFavoriteItem(
         
         // Duration
         Text(
-            text = formatDuration(favorite.duration),
+            text = formatYouTubeFavoriteDuration(favorite.duration),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -266,7 +266,7 @@ fun YouTubeFavoriteItem(
     }
 }
 
-private fun formatDuration(durationMs: Long): String {
+private fun formatYouTubeFavoriteDuration(durationMs: Long): String {
     val seconds = (durationMs / 1000) % 60
     val minutes = (durationMs / 1000 / 60) % 60
     val hours = durationMs / 1000 / 60 / 60
