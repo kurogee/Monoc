@@ -46,6 +46,11 @@ class MusicPlayerController(private val context: Context) {
     // YouTube曲のストリームURL取得コールバック
     var onYouTubeStreamRequired: ((videoId: String, callback: (streamUrl: String?) -> Unit) -> Unit)? = null
     
+    // YouTubeストリーム取得中のvideoId（重複取得防止）
+    private var pendingYouTubeVideoId: String? = null
+    // MediaItem更新中フラグ（onMediaItemTransitionの再帰防止）
+    private var isUpdatingMediaItem: Boolean = false
+    
     // Pending restore state (for when restore is called before controller is ready)
     private var pendingRestore: PendingRestoreState? = null
     
@@ -124,6 +129,12 @@ class MusicPlayerController(private val context: Context) {
      * 現在の曲がYouTubeプレースホルダーの場合、ストリームURLを取得して更新
      */
     private fun handleYouTubeStreamIfNeeded() {
+        // MediaItem更新中は処理しない（再帰防止）
+        if (isUpdatingMediaItem) {
+            android.util.Log.d("MusicPlayerController", "Skipping YouTube stream check - updating media item")
+            return
+        }
+        
         controller?.let { ctrl ->
             val currentMediaItem = ctrl.currentMediaItem ?: return
             val uri = currentMediaItem.localConfiguration?.uri?.toString() ?: return
@@ -131,21 +142,40 @@ class MusicPlayerController(private val context: Context) {
             // youtube://videoId 形式のプレースホルダーかチェック
             if (uri.startsWith("youtube://")) {
                 val videoId = uri.removePrefix("youtube://")
+                
+                // 既に同じvideoIdのストリームを取得中なら重複して実行しない
+                if (pendingYouTubeVideoId == videoId) {
+                    android.util.Log.d("MusicPlayerController", "Already fetching stream for: $videoId")
+                    return
+                }
+                
                 android.util.Log.d("MusicPlayerController", "YouTube stream required for: $videoId")
+                pendingYouTubeVideoId = videoId
                 
                 // 一時停止して読み込み待ち
                 ctrl.pause()
                 _playbackState.value = _playbackState.value.copy(playerState = PlayerState.BUFFERING)
                 
+                val requestedIndex = ctrl.currentMediaItemIndex
+                
                 // コールバックでストリームURLを取得
                 onYouTubeStreamRequired?.invoke(videoId) { streamUrl ->
+                    // コールバックが戻ってきた時に、まだ同じ曲か確認
+                    val currentIndex = ctrl.currentMediaItemIndex
+                    if (currentIndex != requestedIndex || pendingYouTubeVideoId != videoId) {
+                        android.util.Log.d("MusicPlayerController", "Track changed while fetching stream, ignoring result for $videoId")
+                        pendingYouTubeVideoId = null
+                        return@invoke
+                    }
+                    
                     if (streamUrl != null) {
-                        android.util.Log.d("MusicPlayerController", "Got stream URL for $videoId: $streamUrl")
-                        updateYouTubeMediaItem(videoId, streamUrl)
+                        android.util.Log.d("MusicPlayerController", "Got stream URL for $videoId: ${streamUrl.take(100)}")
+                        updateYouTubeMediaItem(videoId, streamUrl, requestedIndex)
                     } else {
                         android.util.Log.e("MusicPlayerController", "Failed to get stream URL for $videoId")
-                        // 次の曲に進むか、エラー状態にする
-                        _playbackState.value = _playbackState.value.copy(playerState = PlayerState.IDLE)
+                        pendingYouTubeVideoId = null
+                        // 次の曲に進む
+                        ctrl.seekToNext()
                     }
                 }
             }
@@ -155,45 +185,57 @@ class MusicPlayerController(private val context: Context) {
     /**
      * YouTubeメディアアイテムを実際のストリームURLで更新して再生
      */
-    private fun updateYouTubeMediaItem(videoId: String, streamUrl: String) {
+    private fun updateYouTubeMediaItem(videoId: String, streamUrl: String, targetIndex: Int) {
         controller?.let { ctrl ->
-            val currentIndex = ctrl.currentMediaItemIndex
-            val currentSong = songList.getOrNull(currentIndex) ?: return
+            // フラグを立てて再帰を防止
+            isUpdatingMediaItem = true
             
-            // 曲リストを更新（ストリームURLを持つSongに置き換え）
-            val updatedSong = currentSong.copy(
-                uri = android.net.Uri.parse(streamUrl)
-            )
-            songList = songList.toMutableList().apply {
-                set(currentIndex, updatedSong)
-            }
-            _currentQueue.value = songList
-            
-            // 新しいMediaItemを作成
-            val newMediaItem = MediaItem.Builder()
-                .setUri(streamUrl)
-                .setMediaId(updatedSong.id.toString())
-                .setMediaMetadata(
-                    MediaMetadata.Builder()
-                        .setTitle(updatedSong.title)
-                        .setArtist(updatedSong.artist)
-                        .setAlbumTitle(updatedSong.album)
-                        .setArtworkUri(updatedSong.albumArtUri)
-                        .build()
+            try {
+                val currentIndex = ctrl.currentMediaItemIndex
+                if (currentIndex != targetIndex) {
+                    android.util.Log.d("MusicPlayerController", "Index changed, skipping update for $videoId")
+                    return
+                }
+                
+                val currentSong = songList.getOrNull(currentIndex) ?: return
+                
+                // 曲リストを更新（ストリームURLを持つSongに置き換え）
+                val updatedSong = currentSong.copy(
+                    uri = android.net.Uri.parse(streamUrl)
                 )
-                .build()
-            
-            // 現在の位置のメディアアイテムを置き換え
-            val wasPlaying = ctrl.isPlaying
-            ctrl.removeMediaItem(currentIndex)
-            ctrl.addMediaItem(currentIndex, newMediaItem)
-            ctrl.seekTo(currentIndex, 0)
-            ctrl.prepare()
-            if (wasPlaying || true) { // 常に再生開始
+                songList = songList.toMutableList().apply {
+                    set(currentIndex, updatedSong)
+                }
+                _currentQueue.value = songList
+                
+                // 新しいMediaItemを作成
+                val newMediaItem = MediaItem.Builder()
+                    .setUri(streamUrl)
+                    .setMediaId(updatedSong.id.toString())
+                    .setMediaMetadata(
+                        MediaMetadata.Builder()
+                            .setTitle(updatedSong.title)
+                            .setArtist(updatedSong.artist)
+                            .setAlbumTitle(updatedSong.album)
+                            .setArtworkUri(updatedSong.albumArtUri)
+                            .build()
+                    )
+                    .build()
+                
+                // 現在の位置のメディアアイテムを置き換え
+                ctrl.removeMediaItem(currentIndex)
+                ctrl.addMediaItem(currentIndex, newMediaItem)
+                ctrl.seekTo(currentIndex, 0)
+                ctrl.prepare()
                 ctrl.play()
+                
+                _playbackState.value = _playbackState.value.copy(currentSong = updatedSong)
+                android.util.Log.d("MusicPlayerController", "Successfully updated and started playing $videoId")
+            } finally {
+                // フラグをリセット
+                isUpdatingMediaItem = false
+                pendingYouTubeVideoId = null
             }
-            
-            _playbackState.value = _playbackState.value.copy(currentSong = updatedSong)
         }
     }
     
